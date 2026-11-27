@@ -639,6 +639,15 @@ async def friends_reset_access(friend_id: str) -> dict[str, Any]:
     return owner.friends.view(owner.friends.entry(friend_id))
 
 
+@app.get("/api/friends/{friend_id}/page-link", dependencies=[Depends(require_owner)])
+async def friends_page_link(friend_id: str) -> dict[str, Any]:
+    """Der Seiten-Link des Freundes, nur auf Abruf. Wer ihn hat, kann dort Login ändern und alles löschen."""
+    entry = owner.friends.entry(friend_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Freund nicht gefunden")
+    return {"url": f"{cfg.public_url}/freund/{entry['manage_token']}"}
+
+
 @app.post("/api/friends/{friend_id}/sync", dependencies=[Depends(require_owner)])
 async def friends_sync(friend_id: str) -> dict[str, Any]:
     try:

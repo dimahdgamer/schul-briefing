@@ -142,3 +142,14 @@ def test_reset_is_owner_only_and_needs_an_active_interface(setup):
     fid = owner.get("/api/friends").json()["friends"][0]["id"]
     assert guest.post(f"/api/friends/{fid}/reset-access").status_code == 401
     assert owner.post(f"/api/friends/{fid}/reset-access").status_code == 400  # Oberfläche nicht aktiv
+
+
+def test_owner_can_fetch_the_friend_page_link_on_demand(setup):
+    owner, guest, main = setup
+    manage = make_friend(owner, guest)
+    fid = owner.get("/api/friends").json()["friends"][0]["id"]
+    link = owner.get(f"/api/friends/{fid}/page-link")
+    assert link.status_code == 200 and link.json()["url"].endswith(f"/freund/{manage}")
+    # Die Freundesliste bleibt ohne Link
+    assert "manage" not in str(owner.get("/api/friends").json())
+    assert guest.get(f"/api/friends/{fid}/page-link").status_code == 401

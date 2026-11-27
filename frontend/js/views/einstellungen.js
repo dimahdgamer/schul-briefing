@@ -197,6 +197,7 @@ function friendsSection(data) {
       <div class="btn-row">
         <button class="btn small" data-friend-ui="${esc(f.id)}" data-offered="${f.ui === "off" ? "1" : "0"}" data-state="${esc(f.ui)}" data-label="${esc(f.label)}">${f.ui === "off" ? "Oberfläche anbieten" : "Oberfläche zurückziehen"}</button>
         ${f.ui === "on" ? `<button class="btn small" data-friend-reset="${esc(f.id)}" data-label="${esc(f.label)}">Zugang zurücksetzen</button>` : ""}
+        <button class="btn small" data-friend-link="${esc(f.id)}">Seiten-Link kopieren</button>
         <button class="btn small" data-friend-sync="${esc(f.id)}" ${f.state === "needs_login" ? "disabled" : ""}>Abrufen</button>
         <button class="btn small ghost" data-friend-remove="${esc(f.id)}" data-label="${esc(f.label)}">Entfernen</button>
       </div>
@@ -612,6 +613,17 @@ export async function render(main, params, ctx) {
         ctx.rerender();
       } catch (error) {
         toast(error.message, "error");
+      }
+    });
+  });
+  main.querySelectorAll("[data-friend-link]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      try {
+        const { url } = await api(`/friends/${encodeURIComponent(button.dataset.friendLink)}/page-link`);
+        await navigator.clipboard.writeText(url);
+        toast("Seiten-Link kopiert. Schick ihn deinem Freund, er ist sein Zugang.");
+      } catch (error) {
+        toast(error.message || "Kopieren hat nicht geklappt", "error");
       }
     });
   });

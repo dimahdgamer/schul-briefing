@@ -4,7 +4,7 @@ Jeder Freund bekommt eine eigene Datenbank und einen eigenen Abruf unter `data/a
 Oberfläche werden nur Stundenplan, Klassenarbeiten und Schultermine abgerufen, nie Nachrichten oder
 Elternbriefe. Mit Oberfläche kommen Hausaufgaben und Fehlzeiten dazu. Das Passwort liegt verschlüsselt in
 der Datenbank des Besitzers, der Schlüssel in einer eigenen Datei daneben. Freunde tragen ihr Login selbst
-über einen Einladungslink ein, der Besitzer sieht es nie.
+über einen Einladungslink ein. Der Besitzer sieht das Passwort nie, nur auf Abruf den Seiten-Link.
 
 Die Oberfläche hat drei Zustände je Freund:
   off      nur Kalender (so haben alle begonnen, die Kalender-Links ändern sich dadurch nie)
