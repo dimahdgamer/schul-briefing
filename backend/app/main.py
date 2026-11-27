@@ -174,7 +174,7 @@ async def login(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     if hmac.compare_digest(password.encode(), cfg.app_password.encode()):
         who = "owner"
     else:
-        friend = owner.friends.by_code(password)  # Freunde mit Oberfläche melden sich mit ihrem Zugangscode an
+        friend = owner.friends.by_login(password)  # Freunde mit Oberfläche melden sich mit ihrem eigenen Passwort an
         if friend is None:
             attempts.append(time.time())
             raise HTTPException(status_code=401, detail="Falsches Passwort oder falscher Zugangscode")
@@ -672,7 +672,9 @@ def _friend_page(entry: dict[str, Any]) -> dict[str, Any]:
     entry = owner.friends.entry(entry["id"]) or entry
     page = {**owner.friends.view(entry), **_ical_links(entry["ical_token"])}
     if entry.get("ui") == "on":
-        page["code"] = owner.friends.code_of(entry)
+        page["has_password"] = bool(entry.get("ui_pw_hash"))
+        # Den Zugangscode sieht der Freund nur, bis er sein eigenes Passwort gesetzt hat
+        page["code"] = None if page["has_password"] else owner.friends.code_of(entry)
         page["app_url"] = f"{cfg.public_url}/"
     return page
 
@@ -737,6 +739,8 @@ async def friend_ui(request: Request, token: str, body: dict[str, Any]) -> dict[
             await owner.friends.disable_ui(entry)
         elif action == "new-code":
             owner.friends.regenerate_code(entry)
+        elif action == "set-password":
+            owner.friends.set_password(owner.friends.entry(entry["id"]) or entry, str(body.get("password", "")))
         else:
             raise HTTPException(status_code=400, detail="Unbekannte Aktion")
     except FriendError as exc:

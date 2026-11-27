@@ -155,7 +155,7 @@ function uiBlock(info) {
         <p style="margin:0 0 10px">Dein Freund bietet dir seine App an: Stundenplan mit Vertretungen, Hausaufgaben, Klausuren und Fehlzeiten, dazu Morgen-Briefing und Benachrichtigungen auf dem Handy.</p>
         <ul class="guest-list">
           <li>Dafür ruft die App zusätzlich deine Hausaufgaben und, wenn die Schule sie freigibt, deine Fehlzeiten ab. Nachrichten und Elternbriefe nie.</li>
-          <li>Du meldest dich mit einem eigenen Zugangscode an, den du hier bekommst.</li>
+          <li>Du wählst danach ein eigenes Passwort und meldest dich damit in der App an.</li>
           <li>Dein Kalender-Link bleibt, wie er ist.</li>
           <li>Du kannst die Oberfläche hier jederzeit abschalten, die zusätzlichen Daten werden dann gelöscht.</li>
         </ul>
@@ -163,18 +163,33 @@ function uiBlock(info) {
       </section>`;
   }
   if (info.ui === "on") {
+    const hasPassword = Boolean(info.has_password);
+    const passwordForm = `
+      <form class="guest-form" id="g-setpw" novalidate>
+        <label class="field-label" for="g-newpw">${hasPassword ? "Neues Passwort" : "Dein eigenes Passwort"}</label>
+        ${passwordField({ id: "g-newpw", name: "password", autocomplete: "new-password" })}
+        <p class="field-help">Mindestens 8 Zeichen. Es darf weder dem Passwort des Besitzers noch dem eines anderen Freundes gleichen.</p>
+        <p class="form-error" role="alert"></p>
+        <button class="btn primary" type="submit">${hasPassword ? "Passwort ändern" : "Passwort speichern"}</button>
+      </form>`;
+    const codeBlock = hasPassword || !info.code ? "" : `
+        <p style="margin:0 0 10px">Bis du ein eigenes Passwort gewählt hast, kannst du dich mit diesem Zugangscode anmelden.</p>
+        <div class="field-label">Zugangscode</div>
+        <div class="copy-field" style="margin:6px 0 12px">
+          <input class="input" readonly value="${esc(info.code)}" aria-label="Zugangscode" id="g-code" style="letter-spacing:0.08em" />
+          <button class="btn small" type="button" data-action="copy" data-target="g-code">Kopieren</button>
+        </div>`;
     return `
       <section class="card pad reveal" style="--i:3">
         <h2 class="guest-h">Deine App</h2>
-        <p style="margin:0 0 10px">Öffne die App und melde dich mit deinem Zugangscode an. Der Code ist nur für dich.</p>
-        <div class="field-label">Zugangscode</div>
-        <div class="copy-field" style="margin:6px 0 12px">
-          <input class="input" readonly value="${esc(info.code || "")}" aria-label="Zugangscode" id="g-code" style="letter-spacing:0.08em" />
-          <button class="btn small" type="button" data-action="copy" data-target="g-code">Kopieren</button>
-        </div>
-        <div class="btn-row">
-          <a class="btn primary" href="${esc(info.app_url)}">App öffnen</a>
-          <button class="btn small" type="button" data-action="ui-newcode">Neuen Code erzeugen</button>
+        <p style="margin:0 0 10px">${hasPassword
+          ? "Öffne die App und melde dich mit deinem eigenen Passwort an."
+          : "Wähle ein eigenes Passwort. Damit meldest du dich in der App an."}</p>
+        ${codeBlock}
+        ${passwordForm}
+        <div class="btn-row" style="margin-top:14px">
+          <a class="btn ${hasPassword ? "primary" : ""}" href="${esc(info.app_url)}">App öffnen</a>
+          ${hasPassword ? "" : `<button class="btn small" type="button" data-action="ui-newcode">Neuen Code erzeugen</button>`}
           <button class="btn small" type="button" data-action="ui-off">Oberfläche abschalten</button>
         </div>
         <details class="guest-help">
@@ -222,12 +237,26 @@ async function friendPage(preloaded) {
     ${manageBlock(info)}`);
 
   const redraw = (fresh) => friendPage(fresh);
-  root.querySelectorAll("form").forEach((form) => {
+  root.querySelectorAll("form:not(#g-setpw)").forEach((form) => {
     wireForm(form, async ({ email, password }) => {
       const fresh = await api(`/friend${BASE}/login`, { method: "POST", body: { email, password } });
       toast("Login gespeichert");
       redraw(fresh);
     });
+  });
+  root.querySelector("#g-setpw")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = form.querySelector(".form-error");
+    error.textContent = "";
+    try {
+      const fresh = await api(`/friend${BASE}/ui`, { method: "POST", body: { action: "set-password", password: form.password.value } });
+      toast("Passwort gespeichert");
+      redraw(fresh);
+    } catch (failure) {
+      error.textContent = failure.message || "Das hat nicht geklappt.";
+      form.password.select();
+    }
   });
   const on = (action, handler) => root.querySelector(`[data-action="${action}"]`)?.addEventListener("click", handler);
   root.querySelectorAll('[data-action="copy"]').forEach((button) => {

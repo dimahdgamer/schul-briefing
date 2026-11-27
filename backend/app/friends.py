@@ -44,6 +44,9 @@ log = logging.getLogger(__name__)
 FRIEND_MODULES = ("lessons", "exams", "calendar")
 FRIEND_UI_MODULES = ("lessons", "homework", "exams", "calendar", "absences")
 MAX_FRIENDS = 10
+PASSWORD_MIN = 8
+PASSWORD_MAX = 128
+SCRYPT_N = 2 ** 14  # Kosten des Hashs für Freundes-Passwörter (etwa 16 MB Speicher je Prüfung)
 INVITE_DAYS = 7
 MAX_INVITE_ATTEMPTS = 5
 POLL_MINUTES = 60  # an Schultagen
@@ -343,11 +346,57 @@ class Friends:
         raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(16))
         return "-".join(raw[i:i + 4] for i in range(0, 16, 4))
 
-    def by_code(self, code: str) -> dict[str, Any] | None:
-        """Der Freund mit dieser Oberfläche, wenn der Zugangscode stimmt."""
-        digest = self._hash_code(code)
-        return next((e for e in self.entries()
-                     if e.get("ui") == "on" and e.get("ui_code_hash") and _same(e["ui_code_hash"], digest)), None)
+    @staticmethod
+    def _hash_password(password: str) -> str:
+        salt = secrets.token_bytes(16)
+        digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=8, p=1, dklen=32)
+        return f"scrypt${salt.hex()}${digest.hex()}"
+
+    @staticmethod
+    def _check_password(password: str, stored: str) -> bool:
+        try:
+            _, salt_hex, digest_hex = stored.split("$")
+            digest = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt_hex),
+                                    n=SCRYPT_N, r=8, p=1, dklen=32)
+        except (ValueError, TypeError):
+            return False
+        return hmac.compare_digest(digest, bytes.fromhex(digest_hex))
+
+    def by_login(self, secret: str) -> dict[str, Any] | None:
+        """Der Freund mit Oberfläche, dessen Passwort stimmt. Solange kein Passwort gesetzt ist, zählt der Zugangscode."""
+        digest = self._hash_code(secret)
+        for entry in self.entries():
+            if entry.get("ui") != "on":
+                continue
+            if entry.get("ui_pw_hash"):
+                if self._check_password(secret, entry["ui_pw_hash"]):
+                    return entry
+            elif entry.get("ui_code_hash") and _same(entry["ui_code_hash"], digest):
+                return entry
+        return None
+
+    def set_password(self, entry: dict[str, Any], password: str) -> None:
+        """Der Freund wählt sein Anmeldepasswort. Danach gilt der bisherige Zugangscode nicht mehr."""
+        if entry.get("ui") != "on":
+            raise FriendError("Die Oberfläche ist nicht aktiv.")
+        password = str(password)
+        if len(password) < PASSWORD_MIN:
+            raise FriendError(f"Das Passwort muss mindestens {PASSWORD_MIN} Zeichen haben.")
+        if len(password) > PASSWORD_MAX:
+            raise FriendError(f"Das Passwort darf höchstens {PASSWORD_MAX} Zeichen haben.")
+        # Ein Passwort darf weder dem Besitzer-Passwort noch dem Passwort oder Code eines anderen Freundes gleichen,
+        # sonst wüsste die Anmeldung nicht, wem sie gilt.
+        if _same(self.cfg.app_password, password):
+            raise FriendError("Dieses Passwort ist nicht verfügbar. Bitte ein anderes wählen.")
+        code_digest = self._hash_code(password)
+        for other in self.entries():
+            if other["id"] == entry["id"] or other.get("ui") != "on":
+                continue
+            taken = (other.get("ui_pw_hash") and self._check_password(password, other["ui_pw_hash"])) or \
+                    (other.get("ui_code_hash") and _same(other["ui_code_hash"], code_digest))
+            if taken:
+                raise FriendError("Dieses Passwort ist nicht verfügbar. Bitte ein anderes wählen.")
+        self._update(entry["id"], ui_pw_hash=self._hash_password(password), ui_code=None, ui_code_hash=None)
 
     def code_of(self, entry: dict[str, Any]) -> str | None:
         try:
@@ -390,7 +439,7 @@ class Friends:
         await self._forget(entry["id"])
         code = self._new_code()
         self._update(entry["id"], ui="on", ui_code=self.vault.seal({"code": code}),
-                     ui_code_hash=self._hash_code(code), ui_since=now_iso())
+                     ui_code_hash=self._hash_code(code), ui_pw_hash=None, ui_since=now_iso())
         fresh = self.entry(entry["id"]) or entry
         service = self._service(fresh)
         # Mit Oberfläche gelten die normalen Meldungen, nur der Abruf etwas seltener als beim Besitzer
@@ -404,7 +453,7 @@ class Friends:
     async def disable_ui(self, entry: dict[str, Any]) -> None:
         """Oberfläche abschalten (durch den Freund oder den Besitzer): Code ungültig, Zusatzdaten und Geräte weg."""
         await self._forget(entry["id"])
-        self._update(entry["id"], ui="off", ui_code=None, ui_code_hash=None, ui_since=None)
+        self._update(entry["id"], ui="off", ui_code=None, ui_code_hash=None, ui_pw_hash=None, ui_since=None)
         fresh = self.entry(entry["id"]) or entry
         try:
             service = self._service(fresh)
@@ -420,6 +469,8 @@ class Friends:
     def regenerate_code(self, entry: dict[str, Any]) -> str:
         if entry.get("ui") != "on":
             raise FriendError("Die Oberfläche ist nicht aktiv.")
+        if entry.get("ui_pw_hash"):
+            raise FriendError("Du hast ein eigenes Passwort. Ändere es stattdessen.")
         code = self._new_code()
         self._update(entry["id"], ui_code=self.vault.seal({"code": code}), ui_code_hash=self._hash_code(code))
         return code

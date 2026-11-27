@@ -332,8 +332,10 @@ Konto), du bekommst einen Push, und der Freund sieht auf seiner Seite „Login e
 - **Angebot und Zustimmung:** Der Besitzer bietet sie in Einstellungen → Freunde an („Oberfläche anbieten“).
   Aktiv wird sie erst, wenn der Freund auf seiner Seite zustimmt. Vorher wird nichts zusätzlich abgerufen,
   denn bei der Einladung wurde ihm nur Stundenplan, Klassenarbeiten und Schultermine zugesagt.
-- **Anmeldung:** Der Freund bekommt einen eigenen Zugangscode (16 Zeichen, nur für ihn) und gibt ihn im normalen
-  Anmeldefeld der App ein, wo der Besitzer sein App-Passwort eingibt. Der Code lässt sich auf seiner Seite erneuern.
+- **Anmeldung:** Der Freund wählt auf seiner Seite ein eigenes Passwort (mindestens 8 Zeichen) und gibt es im
+  Anmeldefeld der App ein, wo sonst das App-Passwort des Besitzers steht. Das Passwort wird nur als Hash gespeichert.
+  Es darf weder dem Besitzer-Passwort noch dem eines anderen Freundes gleichen. Bis der Freund ein Passwort gesetzt hat,
+  gilt der generierte Zugangscode weiter. Danach ist er ungültig. Ändern kann der Freund das Passwort jederzeit.
 - **Was er bekommt:** Heute, Woche, Aufgaben (Hausaufgaben, Klausuren, Beurlaubung, Fehlzeiten), Verlauf und
   Einstellungen mit eigenem Briefing, eigenen Push-Geräten und eigenen Einträgen. Es gibt weder Post (Briefe und
   Nachrichten werden nie abgerufen) noch die Verwaltung der Freunde.
