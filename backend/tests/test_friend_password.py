@@ -105,3 +105,40 @@ def test_password_is_stored_only_as_hash(ready):
     set_password(guest, manage, "mein-eigenes-pw")
     entry = main.owner.friends.entry(fid)
     assert entry["ui_pw_hash"].startswith("scrypt$") and "mein-eigenes-pw" not in entry["ui_pw_hash"]
+
+
+def test_owner_resets_forgotten_password_and_new_code_is_on_friend_page(ready):
+    owner, guest, main, manage, fid, code, http = ready
+    set_password(guest, manage, "vergessenes-pw-1")
+    reset = owner.post(f"/api/friends/{fid}/reset-access")
+    assert reset.status_code == 200, reset.text
+    assert "code" not in reset.json()  # der Besitzer sieht den Code nie
+    assert reset.json()["has_password"] is False
+    assert login(main, "vergessenes-pw-1").status_code == 401
+    page = guest.get(f"/api/friend/{manage}").json()
+    assert page["code"] and page["has_password"] is False
+    assert login(main, page["code"]).status_code == 200
+
+
+def test_reset_ends_open_friend_sessions(ready):
+    owner, guest, main, manage, fid, code, http = ready
+    assert http.get("/api/me").json()["authenticated"] is True
+    owner.post(f"/api/friends/{fid}/reset-access")
+    assert http.get("/api/me").json()["authenticated"] is False
+
+
+def test_password_change_ends_old_friend_sessions(ready):
+    owner, guest, main, manage, fid, code, http = ready
+    set_password(guest, manage, "erstes-pw-123")
+    session_http = TestClient(main.app)
+    assert session_http.post("/api/login", json={"password": "erstes-pw-123"}).status_code == 200
+    set_password(guest, manage, "zweites-pw-456")
+    assert session_http.get("/api/me").json()["authenticated"] is False
+
+
+def test_reset_is_owner_only_and_needs_an_active_interface(setup):
+    owner, guest, main = setup
+    manage = make_friend(owner, guest)
+    fid = owner.get("/api/friends").json()["friends"][0]["id"]
+    assert guest.post(f"/api/friends/{fid}/reset-access").status_code == 401
+    assert owner.post(f"/api/friends/{fid}/reset-access").status_code == 400  # Oberfläche nicht aktiv

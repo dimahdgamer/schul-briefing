@@ -133,6 +133,8 @@ def _identity(request: Request) -> tuple[str, AppService] | None:
     entry = owner.friends.entry(who)
     if entry is None or entry.get("ui") != "on":
         return None  # Oberfläche abgeschaltet oder Freund gelöscht: die Sitzung gilt sofort nicht mehr
+    if request.session.get("gen") != entry.get("ui_gen"):
+        return None  # Passwort geändert oder vom Besitzer zurückgesetzt: alte Sitzungen enden
     try:
         return "friend", owner.friends.app_for(entry)
     except FriendError:
@@ -183,6 +185,8 @@ async def login(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     request.session["auth"] = True
     request.session["who"] = who
     request.session["since"] = int(time.time())
+    if who != "owner":
+        request.session["gen"] = friend.get("ui_gen")
     return {"ok": True}
 
 
@@ -619,6 +623,17 @@ async def friends_offer_ui(friend_id: str, body: dict[str, Any]) -> dict[str, An
     """Besitzer bietet die Oberfläche an oder zieht sie zurück. Aktiv wird sie erst, wenn der Freund zustimmt."""
     try:
         await owner.friends.offer_ui(friend_id, bool(body.get("offered")))
+    except FriendError as exc:
+        raise _friend_error(exc) from exc
+    return owner.friends.view(owner.friends.entry(friend_id))
+
+
+@app.post("/api/friends/{friend_id}/reset-access", dependencies=[Depends(require_owner)])
+async def friends_reset_access(friend_id: str) -> dict[str, Any]:
+    """Besitzer setzt den Zugang eines Freundes zurück, wenn der das Passwort vergessen hat. Der neue Code
+    erscheint nur auf der Seite des Freundes, nicht beim Besitzer."""
+    try:
+        owner.friends.reset_access(friend_id)
     except FriendError as exc:
         raise _friend_error(exc) from exc
     return owner.friends.view(owner.friends.entry(friend_id))

@@ -220,6 +220,7 @@ class Friends:
             "created": entry["created"],
             "state": state,
             "ui": entry.get("ui", "off"),
+            "has_password": bool(entry.get("ui_pw_hash")),
             "last_success": status.get("last_success"),
             "last_error": status.get("last_error"),
             "account": status.get("account") or {},
@@ -396,7 +397,9 @@ class Friends:
                     (other.get("ui_code_hash") and _same(other["ui_code_hash"], code_digest))
             if taken:
                 raise FriendError("Dieses Passwort ist nicht verfügbar. Bitte ein anderes wählen.")
-        self._update(entry["id"], ui_pw_hash=self._hash_password(password), ui_code=None, ui_code_hash=None)
+        # Neues Gen: Sitzungen mit dem alten Passwort gelten danach nicht mehr
+        self._update(entry["id"], ui_pw_hash=self._hash_password(password), ui_code=None, ui_code_hash=None,
+                     ui_gen=secrets.token_hex(8))
 
     def code_of(self, entry: dict[str, Any]) -> str | None:
         try:
@@ -439,7 +442,8 @@ class Friends:
         await self._forget(entry["id"])
         code = self._new_code()
         self._update(entry["id"], ui="on", ui_code=self.vault.seal({"code": code}),
-                     ui_code_hash=self._hash_code(code), ui_pw_hash=None, ui_since=now_iso())
+                     ui_code_hash=self._hash_code(code), ui_pw_hash=None, ui_gen=secrets.token_hex(8),
+                     ui_since=now_iso())
         fresh = self.entry(entry["id"]) or entry
         service = self._service(fresh)
         # Mit Oberfläche gelten die normalen Meldungen, nur der Abruf etwas seltener als beim Besitzer
@@ -465,6 +469,18 @@ class Friends:
         for key in ("absences_raw", "absences_fetch", "disabled_modules"):
             service.db.delete(key)
         service.db.update_settings({key: False for key in _notify_keys()})
+
+    def reset_access(self, friend_id: str) -> None:
+        """Besitzer setzt den Zugang eines vergessenen Passworts zurück: Passwort weg, neuer Code auf der Seite des Freundes,
+        alle offenen App-Sitzungen enden."""
+        entry = self.entry(friend_id)
+        if entry is None:
+            raise FriendError("Freund nicht gefunden.")
+        if entry.get("ui") != "on":
+            raise FriendError("Die Oberfläche ist nicht aktiv.")
+        code = self._new_code()
+        self._update(friend_id, ui_pw_hash=None, ui_code=self.vault.seal({"code": code}),
+                     ui_code_hash=self._hash_code(code), ui_gen=secrets.token_hex(8))
 
     def regenerate_code(self, entry: dict[str, Any]) -> str:
         if entry.get("ui") != "on":

@@ -192,10 +192,11 @@ function friendsSection(data) {
         <div class="field-help">${f.state === "needs_login"
           ? "Das Login stimmt nicht mehr, dein Freund muss es auf seiner Seite erneuern."
           : `zuletzt aktualisiert ${esc(timeAgo(f.last_success))}${f.last_error ? ` · ${esc(f.last_error)}` : ""}`}</div>
-        <div class="field-help">${esc(uiHelp[f.ui] || uiHelp.off)}</div>
+        <div class="field-help">${esc(uiHelp[f.ui] || uiHelp.off)}${f.ui === "on" ? (f.has_password ? " Eigenes Passwort gesetzt." : " Noch kein eigenes Passwort, der Zugangscode gilt.") : ""}</div>
       </div>
       <div class="btn-row">
         <button class="btn small" data-friend-ui="${esc(f.id)}" data-offered="${f.ui === "off" ? "1" : "0"}" data-state="${esc(f.ui)}" data-label="${esc(f.label)}">${f.ui === "off" ? "Oberfläche anbieten" : "Oberfläche zurückziehen"}</button>
+        ${f.ui === "on" ? `<button class="btn small" data-friend-reset="${esc(f.id)}" data-label="${esc(f.label)}">Zugang zurücksetzen</button>` : ""}
         <button class="btn small" data-friend-sync="${esc(f.id)}" ${f.state === "needs_login" ? "disabled" : ""}>Abrufen</button>
         <button class="btn small ghost" data-friend-remove="${esc(f.id)}" data-label="${esc(f.label)}">Entfernen</button>
       </div>
@@ -608,6 +609,18 @@ export async function render(main, params, ctx) {
       try {
         await api(`/friends/${encodeURIComponent(button.dataset.friendUi)}/ui`, { method: "POST", body: { offered } });
         toast(offered ? "Angeboten: dein Freund muss auf seiner Seite zustimmen" : "Zurückgezogen");
+        ctx.rerender();
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+  });
+  main.querySelectorAll("[data-friend-reset]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!confirm(`Zugang von ${button.dataset.label} zurücksetzen? Das Passwort wird gelöscht, alle offenen Sitzungen enden. ${button.dataset.label} sieht auf seiner Seite einen neuen Zugangscode und kann ein neues Passwort wählen.`)) return;
+      try {
+        await api(`/friends/${encodeURIComponent(button.dataset.friendReset)}/reset-access`, { method: "POST" });
+        toast("Zurückgesetzt: dein Freund holt sich den neuen Code auf seiner Seite");
         ctx.rerender();
       } catch (error) {
         toast(error.message, "error");

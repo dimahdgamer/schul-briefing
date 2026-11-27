@@ -336,6 +336,8 @@ Konto), du bekommst einen Push, und der Freund sieht auf seiner Seite „Login e
   Anmeldefeld der App ein, wo sonst das App-Passwort des Besitzers steht. Das Passwort wird nur als Hash gespeichert.
   Es darf weder dem Besitzer-Passwort noch dem eines anderen Freundes gleichen. Bis der Freund ein Passwort gesetzt hat,
   gilt der generierte Zugangscode weiter. Danach ist er ungültig. Ändern kann der Freund das Passwort jederzeit.
+  Hat der Freund es vergessen, setzt du in Einstellungen → Freunde „Zugang zurücksetzen“. Das Passwort fällt weg, alle
+  offenen Sitzungen enden, und der Freund holt sich auf seiner Seite einen neuen Zugangscode. Du siehst den Code nie.
 - **Was er bekommt:** Heute, Woche, Aufgaben (Hausaufgaben, Klausuren, Beurlaubung, Fehlzeiten), Verlauf und
   Einstellungen mit eigenem Briefing, eigenen Push-Geräten und eigenen Einträgen. Es gibt weder Post (Briefe und
   Nachrichten werden nie abgerufen) noch die Verwaltung der Freunde.
