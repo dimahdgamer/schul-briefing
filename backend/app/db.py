@@ -84,6 +84,16 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "notify_absences": True,
     # Fächer mit Klausur. Leer: alle Klassenarbeiten aus Schulmanager zeigen. Sonst nur die dieser Fächer.
     "written_subjects": [],
+    # Bus-Check: Haltestelle, Linie und Abfahrt. "fixed": bus_time, "auto": bus_offset Minuten vor der ersten Stunde.
+    "bus_enabled": False,
+    "bus_stop_id": "",
+    "bus_stop_name": "",
+    "bus_line": "",
+    "bus_mode": "fixed",
+    "bus_time": "07:10",
+    "bus_offset": 40,
+    "bus_lead": 20,  # so viele Minuten vor der Abfahrt kommt die Meldung
+    "bus_push": "problems",  # "problems": nur bei Verspätung oder Ausfall, "always": immer, "off": keine Meldung
     "poll_interval": 15,
     "poll_start": "06:00",
     "poll_end": "21:30",
@@ -94,6 +104,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 SETTING_LIMITS = {
     "poll_interval": (10, 120),
     "weekend_poll_interval": (30, 240),
+    "bus_offset": (5, 180),
+    "bus_lead": (0, 120),
 }
 
 
@@ -168,6 +180,16 @@ class Database:
             elif key == "briefing_mode":
                 if value not in ("auto", "fixed"):
                     raise ValueError("briefing_mode muss auto oder fixed sein")
+                current[key] = value
+            elif key in ("bus_stop_id", "bus_stop_name", "bus_line"):
+                current[key] = " ".join(str(value or "").split())[:80]
+            elif key == "bus_mode":
+                if value not in ("fixed", "auto"):
+                    raise ValueError("bus_mode muss fixed oder auto sein")
+                current[key] = value
+            elif key == "bus_push":
+                if value not in ("problems", "always", "off"):
+                    raise ValueError("bus_push muss problems, always oder off sein")
                 current[key] = value
             elif isinstance(default, int):
                 number = int(value)

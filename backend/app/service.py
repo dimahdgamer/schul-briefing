@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import bell, briefing, fmt, normalize, own
+from . import bell, briefing, bus, fmt, normalize, own
 from .config import Config
 from .db import Database
 from .friends import Friends
@@ -71,6 +71,7 @@ class AppService:
         self.pusher = Pusher(self.db, cfg.data_dir, cfg.vapid_subject)
         self.sync = SyncService(cfg, self.db, self.calendar, sync_pusher or self.pusher,
                                 modules=modules, keep_raw=standalone)
+        self.bus = bus.Bus(cfg.bus_api_url, cfg.tz, demo=cfg.demo)
         self.friends: Friends | None = Friends(cfg, self.db, self.pusher) if standalone else None
         self._files: OrderedDict[tuple[str, str, str], str] = OrderedDict()  # Anhänge der zuletzt geöffneten Nachrichten
         self._storage_url: str | None = None
@@ -101,6 +102,16 @@ class AppService:
         written = normalize.written_only(self.snap("exams"), self.db.settings().get("written_subjects"))
         return sorted(written + mine, key=lambda e: (e["date"], e.get("start") or ""))
 
+    def homework_items(self) -> list[dict[str, Any]]:
+        """Hausaufgaben aus Schulmanager plus selbst eingetragene."""
+        mine = self.own("homework")
+        items = self.snap("homework")
+        if mine:
+            days = normalize.lesson_days(self.snap("lessons"))
+            items = items + [own.homework_item(e, days, self.calendar.next_school_day) for e in mine]
+            items.sort(key=lambda h: (h["due"], h["subject"]))
+        return items
+
     def with_own(
         self, lessons: list[dict[str, Any]], first: date | None = None, last: date | None = None
     ) -> list[dict[str, Any]]:
@@ -110,7 +121,7 @@ class AppService:
         Der Zeitraum (first bis last) bestimmt, für welche Tage der wiederkehrende Unterricht
         erzeugt wird. Ohne Angabe gilt das Fenster des Stundenplan-Abrufs."""
         leaves = self.own("leaves")
-        shown = own.overlay(lessons, [own.exam_item(e) for e in self.own("exams")], leaves)
+        shown = own.overlay(lessons, self.exams(), leaves)
         courses = self.own("courses")
         if courses:
             if first is None or last is None:
@@ -136,7 +147,7 @@ class AppService:
         summary = briefing.day_summary(
             day,
             self.lessons(day, day),
-            self.snap("homework"),
+            self.homework_items(),
             self.exams(),
             self.snap("calendar"),
             self.db.homework_done_ids(),
@@ -357,7 +368,7 @@ class AppService:
         letters, messages = self.unread_counts()
         exams = [e for e in self.exams() if e["date"] >= today.isoformat()]
         done = self.db.homework_done_ids()
-        open_hw = [h for h in self.snap("homework") if h["due"] >= today.isoformat() and h["id"] not in done]
+        open_hw = [h for h in self.homework_items() if h["due"] >= today.isoformat() and h["id"] not in done]
         return {
             "today": today.isoformat(),
             "now": self.now().strftime("%H:%M"),
@@ -489,6 +500,56 @@ class AppService:
         self.db.add_event("briefing", kind, push["title"], push["body"], push["url"], result["target"])
         delivered = await self.pusher.send(push["title"], push["body"], push["url"], tag=f"briefing-{kind}")
         return {**result, "delivered": delivered}
+
+    # ── Bus ──────────────────────────────────────────────────────────
+
+    def bus_departure(self, day: date) -> datetime | None:
+        """Gewünschte Abfahrt am Tag: feste Uhrzeit oder X Minuten vor der ersten Stunde."""
+        settings = self.db.settings()
+        if settings["bus_mode"] == "auto":
+            start = self.day(day).get("start")
+            if not start:
+                return None
+            hour, minute = map(int, start.split(":"))
+            at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=self.cfg.tz) - timedelta(minutes=settings["bus_offset"])
+        else:
+            hour, minute = map(int, settings["bus_time"].split(":"))
+            at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=self.cfg.tz)
+        return at
+
+    async def bus_status(self, day: date | None = None) -> dict[str, Any]:
+        """Status des Busses für den Tag. `enabled` ist False, solange keine Haltestelle gewählt ist."""
+        settings = self.db.settings()
+        day = day or self.today()
+        if not settings["bus_enabled"] or not settings["bus_stop_id"]:
+            return {"enabled": False}
+        at = self.bus_departure(day)
+        if at is None:
+            return {"enabled": True, "date": day.isoformat(), "state": "none", "text": "Kein Unterricht, kein Bus nötig."}
+        status = await self.bus.status(settings["bus_stop_id"], settings["bus_line"], at)
+        return {"enabled": True, "date": day.isoformat(), "stop": settings["bus_stop_name"],
+                "wanted": at.strftime("%H:%M"), **status}
+
+    async def send_bus_alert(self, day: date | None = None, force: bool = False) -> dict[str, Any]:
+        """Meldung zum Bus. Je nach Einstellung immer oder nur bei Verspätung/Ausfall. `force` für den Test."""
+        settings = self.db.settings()
+        status = await self.bus_status(day)
+        if not status.get("enabled") or status.get("state") in (None, "none"):
+            return {**status, "sent": False}
+        mode = settings["bus_push"]
+        problem = status["state"] in ("late", "cancelled")
+        if not force and (mode == "off" or (mode == "problems" and not problem)):
+            return {**status, "sent": False}
+        if status["state"] == "error":
+            title = "Bus: Auskunft nicht erreichbar"
+        elif status["state"] == "unknown":
+            title = "Bus: keine passende Abfahrt"
+        else:
+            title = {"ontime": "Bus pünktlich", "late": "Bus verspätet", "cancelled": "Bus fällt aus"}[status["state"]]
+        body = status["text"]
+        self.db.add_event("bus", status["state"], title, body, "/", status.get("date"))
+        delivered = await self.pusher.send(title, body, "/", tag="bus")
+        return {**status, "sent": True, "delivered": delivered}
 
     async def send_exam_reminders(self) -> int:
         settings = self.db.settings()

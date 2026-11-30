@@ -542,6 +542,10 @@ svg.icon.lg {
   line-height: 1.05;
   letter-spacing: -0.03em;
 }
+.page-head .head-actions {
+  display: flex;
+  gap: 8px;
+}
 .page-head .aside {
   color: var(--muted);
   font-size: 13.5px;
@@ -1824,7 +1828,7 @@ kbd {
     font-size: 22px;
   }
   .mini li {
-    grid-template-columns: 18px 1fr;
+    grid-template-columns: 40px 1fr;
   }
   .mini .r {
     grid-column: 2;

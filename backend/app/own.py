@@ -12,7 +12,7 @@ import secrets
 from datetime import date, timedelta
 from typing import Any, Callable
 
-from . import bell, fmt
+from . import bell, fmt, normalize
 
 MAX_ENTRIES = 300
 MAX_LEAVE_DAYS = 120
@@ -68,6 +68,53 @@ def clean_exam(body: dict[str, Any]) -> dict[str, Any]:
         "end": end,
         "type": _text(body.get("type"), "Art", 30) or "Klausur",
         "comment": _text(body.get("comment"), "Notiz", 200),
+    }
+
+
+def clean_homework(body: dict[str, Any]) -> dict[str, Any]:
+    """Eigene Hausaufgabe. Fällig an einem festen Tag (`due`) oder in der nächsten Stunde des Fachs
+    (`due` leer, `assigned` ist der Tag der Eingabe)."""
+    due = _day(body["due"], "Fällig am") if body.get("due") else ""
+    assigned = _day(body["assigned"], "Aufgegeben am") if body.get("assigned") else date.today().isoformat()
+    return {
+        "subject": _text(body.get("subject"), "Fach", 60, required=True),
+        "text": _text(body.get("text"), "Aufgabe", 500, required=True),
+        "assigned": assigned,
+        "due": due,
+    }
+
+
+def homework_item(
+    entry: dict[str, Any],
+    days_by_subject: dict[str, list[str]],
+    next_school_day: Callable[[date], date],
+) -> dict[str, Any]:
+    """Eigene Hausaufgabe im selben Format wie die aus Schulmanager. Ohne festen Tag wird die
+    Fälligkeit bei jedem Lesen aus dem aktuellen Stundenplan berechnet."""
+    due, estimated = entry.get("due") or "", False
+    if not due:
+        estimated = True
+        for key in normalize.subject_keys(entry["subject"]):
+            later = [d for d in days_by_subject.get(key, []) if d > entry["assigned"]]
+            if later:
+                due, estimated = later[0], False
+                break
+        if not due:
+            try:
+                due = next_school_day(date.fromisoformat(entry["assigned"])).isoformat()
+            except ValueError:
+                due = entry["assigned"]
+    return {
+        "id": entry["id"],
+        "subject": entry["subject"],
+        "text": entry["text"],
+        "assigned": entry["assigned"],
+        "due": due,
+        "due_estimated": estimated,
+        "eva": False,
+        "teacher": "",
+        "manual": True,
+        "fixed_due": bool(entry.get("due")),
     }
 
 
@@ -283,10 +330,10 @@ def overlay(
 ) -> list[dict[str, Any]]:
     """Stundenplan mit Klausuren und Beurlaubungen.
 
-    Stunden, die in das Zeitfenster einer eigenen Klausur fallen, verschwinden, an ihre Stelle
-    tritt die Klausur. Beurlaubte Stunden bekommen den Zustand "leave". Entfall und EVA bleiben
+    Stunden, die in das Zeitfenster einer Klausur fallen (eigene wie aus Schulmanager, sofern
+    Beginn und Ende bekannt sind), verschwinden, an ihre Stelle tritt die Klausur. Beurlaubte Stunden bekommen den Zustand "leave". Entfall und EVA bleiben
     unverändert, dort muss man ohnehin nicht hin."""
-    own_exams = [e for e in exams if e.get("manual") and e.get("start") and e.get("end")]
+    own_exams = [e for e in exams if e.get("start") and e.get("end")]
     windows: dict[str, list[tuple[str, str]]] = {}
     for exam in own_exams:
         windows.setdefault(exam["date"], []).append((exam["start"], exam["end"]))

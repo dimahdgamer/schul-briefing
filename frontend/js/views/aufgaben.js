@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { openSheet } from "../sheet.js";
-import { addDays, daysBetween, errorState, esc, icon, inDays, longDate, plural, query, relativeDay, shortDate, skeleton, timeAgo, toast } from "../ui.js";
+import { addDays, daysBetween, errorState, esc, icon, inDays, isNoLessonPlaceholder, longDate, plural, query, relativeDay, shortDate, skeleton, timeAgo, toast } from "../ui.js";
 
 export const title = "Aufgaben";
 
@@ -48,8 +48,9 @@ function homeworkView(data, hideDone) {
         <div class="row-main">
           <div class="row-title">${esc(h.subject)}</div>
           <div class="row-text">${esc(h.text)}</div>
-          <div class="row-sub">aufgegeben ${esc(shortDate(h.assigned || h.due))}${h.teacher ? ` · ${esc(h.teacher)}` : ""}${h.due_estimated ? " · Fälligkeit geschätzt" : ""}${h.eva ? ' · <span class="tag violet">EVA</span>' : ""}</div>
+          <div class="row-sub">${h.manual ? '<span class="own-tag">selbst eingetragen</span> ' : ""}aufgegeben ${esc(shortDate(h.assigned || h.due))}${h.teacher ? ` · ${esc(h.teacher)}` : ""}${h.due_estimated ? " · Fälligkeit geschätzt" : ""}${h.eva ? ' · <span class="tag violet">EVA</span>' : ""}</div>
         </div>
+        ${h.manual ? `<button class="btn ghost small" data-edit-hw="${esc(h.id)}">Bearbeiten</button>` : ""}
       </li>`).join("");
     const count = groups.get(key).length;
     // Die Älteren sind meist erledigt oder vorbei: eingeklappt, damit die offenen Aufgaben oben bleiben
@@ -82,12 +83,14 @@ function examsView(data) {
     : "");
   const card = (e, i) => {
     const days = daysBetween(today, e.date);
-    const when = [longDate(e.date), examTime(e)].filter(Boolean).join(", ");
+    const placeholder = isNoLessonPlaceholder(e) && examTime(e);
+    // Platzhalter "kein Unterricht": die Zeit steht groß, das Datum klein
+    const when = (placeholder ? [longDate(e.date)] : [longDate(e.date), examTime(e)]).filter(Boolean).join(", ");
     return `
       <li class="exam ${days <= 3 ? "soon" : ""} reveal" style="--i:${i}">
         <div class="exam-count" aria-hidden="true"><span class="n">${days}</span><span class="u">${days === 1 ? "Tag" : "Tage"}</span></div>
         <div>
-          <div class="exam-subject">${esc(e.subject)}</div>
+          <div class="exam-subject">${esc(placeholder ? examTime(e) : e.subject)}</div>
           <div class="row-sub"><span class="tag ${days <= 3 ? "red" : ""}">${esc(e.type)}</span> ${esc(when)}</div>
           ${e.comment ? `<div class="row-text">${esc(e.comment)}</div>` : ""}
           <span class="visually-hidden">${esc(inDays(e.date, today))}</span>
@@ -97,7 +100,7 @@ function examsView(data) {
   };
   const pastRows = past.map((e) => `
     <li class="row"><span class="row-icon">${icon("check", "sm")}</span>
-      <div class="row-main"><div class="row-title">${esc(e.subject)}</div><div class="row-sub">${esc(e.type)} · ${esc(shortDate(e.date))}</div></div>
+      <div class="row-main"><div class="row-title">${esc(isNoLessonPlaceholder(e) && examTime(e) ? examTime(e) : e.subject)}</div><div class="row-sub">${esc(e.type)} · ${esc(shortDate(e.date))}</div></div>
       ${e.manual ? `<button class="btn ghost small" data-edit-exam="${esc(e.id)}">Bearbeiten</button>` : ""}</li>`).join("");
   return `
     ${upcoming.length ? `<ul class="list">${upcoming.map(card).join("")}</ul>` : `<div class="empty"><span class="serif">Nichts in Sicht</span>Keine kommenden Arbeiten.</div>`}
@@ -230,6 +233,35 @@ function addMinutes(hhmm, minutes) {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+export async function editHomework(existingId, ctx) {
+  const own = await loadOwn();
+  if (!own) return;
+  const existing = existingId ? own.homework.find((h) => h.id === existingId) : null;
+  openSheet({
+    title: existing ? "Hausaufgabe bearbeiten" : "Hausaufgabe eintragen",
+    fields: [
+      { name: "subject", label: "Fach", required: true, list: own.subjects, maxlength: 60, placeholder: "z. B. Mathematik" },
+      { name: "text", label: "Aufgabe", required: true, maxlength: 500, placeholder: "z. B. Seite 42, Nr. 3" },
+      { name: "due", label: "Fällig am (optional)", type: "date", help: "Leer lassen: fällig in der nächsten Stunde des Fachs." },
+    ],
+    values: existing || { assigned: own.today },
+    submitLabel: existing ? "Speichern" : "Eintragen",
+    onSubmit: async (values) => {
+      const body = { ...values, assigned: existing?.assigned || own.today };
+      await api(existing ? `/own/homework/${existing.id}` : "/own/homework", { method: existing ? "PUT" : "POST", body });
+      toast(existing ? "Hausaufgabe gespeichert" : "Hausaufgabe eingetragen");
+      ctx.rerender();
+    },
+    onDelete: existing
+      ? async () => {
+        await api(`/own/homework/${existing.id}`, { method: "DELETE" });
+        toast("Hausaufgabe gelöscht");
+        ctx.rerender();
+      }
+      : undefined,
+  });
+}
+
 export async function editExam(existing, ctx) {
   const own = await loadOwn();
   if (!own) return;
@@ -332,7 +364,7 @@ export async function render(main, params, ctx) {
   const hideDone = readPref("hideDone", false);
   const onlyUnexcused = readPref("onlyUnexcused", false);
   const actions = {
-    hausaufgaben: `<button class="btn ghost small" data-action="toggle-done" aria-pressed="${hideDone}">${hideDone ? "Erledigte zeigen" : "Erledigte ausblenden"}</button>`,
+    hausaufgaben: `<span class="head-actions"><button class="btn small" data-action="add-hw">+ Eintragen</button><button class="btn ghost small" data-action="toggle-done" aria-pressed="${hideDone}">${hideDone ? "Erledigte zeigen" : "Erledigte ausblenden"}</button></span>`,
     klausuren: `<button class="btn small" data-action="add-exam">+ Eintragen</button>`,
     beurlaubung: `<button class="btn small" data-action="add-leave">+ Eintragen</button>`,
     fehlzeiten: data.available && data.has_list
@@ -371,6 +403,10 @@ export async function render(main, params, ctx) {
       writePref("onlyUnexcused", button.dataset.filter === "open");
       ctx.rerender();
     });
+  });
+  main.querySelector("[data-action=add-hw]")?.addEventListener("click", () => editHomework(null, ctx));
+  main.querySelectorAll("[data-edit-hw]").forEach((button) => {
+    button.addEventListener("click", () => editHomework(button.dataset.editHw, ctx));
   });
   main.querySelector("[data-action=add-exam]")?.addEventListener("click", () => editExam(null, ctx));
   main.querySelector("[data-action=add-leave]")?.addEventListener("click", () => editLeave(null, ctx));

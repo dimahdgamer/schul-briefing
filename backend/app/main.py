@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import bell, config, ical, own
+from . import bell, bus, config, ical, own
 from .friends import FriendError
 from .scheduler import Scheduler
 from .schulmanager import SchulmanagerError
@@ -240,7 +240,7 @@ async def week(start: str | None = None) -> dict[str, Any]:
 @app.get("/api/homework", dependencies=[Depends(require_auth)])
 async def homework() -> dict[str, Any]:
     done = service.db.homework_done_ids()
-    items = [dict(h, done=h["id"] in done) for h in service.snap("homework")]
+    items = [dict(h, done=h["id"] in done) for h in service.homework_items()]
     return {"today": service.today().isoformat(), "items": items}
 
 
@@ -262,7 +262,7 @@ async def exams() -> dict[str, Any]:
 
 # ── Eigene Einträge: Klausuren und Beurlaubungen ─────────────────────
 
-OWN_CLEANERS = {"exams": own.clean_exam, "leaves": own.clean_leave, "courses": own.clean_course}
+OWN_CLEANERS = {"homework": own.clean_homework, "exams": own.clean_exam, "leaves": own.clean_leave, "courses": own.clean_course}
 
 
 def _own_cleaner(kind: str):
@@ -283,6 +283,7 @@ async def own_entries() -> dict[str, Any]:
     return {
         "today": service.today().isoformat(),
         "exams": service.own("exams"),
+        "homework": service.own("homework"),
         "leaves": service.own("leaves"),
         "courses": [
             dict(c, label=own.course_label(c),
@@ -323,6 +324,27 @@ async def own_delete(kind: str, item_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Eintrag nicht gefunden")
     service.db.set(f"own_{kind}", [i for i in items if i["id"] != item_id])
     return {"ok": True}
+
+
+# ── Bus ──────────────────────────────────────────────────────────────
+
+@app.get("/api/bus", dependencies=[Depends(require_auth)])
+async def bus_status() -> dict[str, Any]:
+    return await service.bus_status()
+
+
+@app.get("/api/bus/stops", dependencies=[Depends(require_auth)])
+async def bus_stops(q: str = "") -> dict[str, Any]:
+    try:
+        return {"items": await service.bus.search(q)}
+    except bus.BusError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/bus/test", dependencies=[Depends(require_auth)])
+async def bus_test() -> dict[str, Any]:
+    """Schickt die Bus-Meldung jetzt, auch wenn alles pünktlich ist."""
+    return await service.send_bus_alert(force=True)
 
 
 @app.get("/api/inbox", dependencies=[Depends(require_auth)])

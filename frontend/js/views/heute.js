@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { editCourse } from "../forms.js";
 import {
-  errorState, esc, icon, inDays, minutesOf, plural, query, relativeDay,
+  errorState, esc, icon, inDays, isNoLessonPlaceholder, minutesOf, plural, query, relativeDay,
   shortDate, skeleton, stateTag, timeAgo, toast,
 } from "../ui.js";
 
@@ -143,7 +143,7 @@ function examsSection(day, data) {
     <li><a class="row" href="#/aufgaben?tab=klausuren">
       <span class="row-icon ${highlight ? "red" : ""}">${icon("exam")}</span>
       <div class="row-main">
-        <div class="row-title">${esc(e.subject)} <span class="tag ${highlight ? "red" : ""}">${esc(e.type)}</span></div>
+        <div class="row-title">${esc(isNoLessonPlaceholder(e) && e.hour ? `${e.hour}. Stunde` : e.subject)} <span class="tag ${highlight ? "red" : ""}">${esc(e.type)}</span></div>
         <div class="row-sub">${esc(shortDate(e.date))}${e.hour ? `, ${esc(e.hour)}. Stunde` : e.manual && e.start ? `, ${esc(e.start)}–${esc(e.end)} Uhr` : ""}${e.comment ? ` · ${esc(e.comment)}` : ""}</div>
       </div>
       <span class="row-aside">${esc(inDays(e.date, day.date))}</span>
@@ -227,6 +227,26 @@ function leaveNotice(day) {
   }).join("");
 }
 
+const BUS_TONE = { ontime: "green", late: "yellow", cancelled: "red", unknown: "blue", error: "blue" };
+
+// Bus-Kachel: lädt getrennt von der Übersicht, damit eine langsame Auskunft die Seite nicht aufhält
+async function updateBus(main) {
+  const slot = main.querySelector("#bus-slot");
+  if (!slot) return;
+  try {
+    const bus = await api("/bus");
+    if (!bus.enabled || bus.state === "none") {
+      slot.innerHTML = "";
+      return;
+    }
+    const tone = BUS_TONE[bus.state] || "blue";
+    const head = bus.state === "ontime" ? "Bus pünktlich" : bus.state === "late" ? "Bus verspätet" : bus.state === "cancelled" ? "Bus fällt aus" : "Bus";
+    slot.innerHTML = `<div class="notice ${tone}" style="margin-bottom:12px">${icon("map-pin")}<p><strong>${esc(head)}</strong> · ${esc(bus.text)}${bus.stop ? ` <span class="faint">(${esc(bus.stop)})</span>` : ""}</p></div>`;
+  } catch {
+    slot.innerHTML = "";
+  }
+}
+
 function updateNow(main, dayIso) {
   const now = new Date();
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -295,6 +315,7 @@ export async function render(main, params, ctx) {
     ${statusNotice(data.status)}
     ${absenceNotice(data)}
     ${leaveNotice(day)}
+    ${isToday && day.school_day ? '<div id="bus-slot"></div>' : ""}
     ${breakCard(day, data)}
     ${day.lessons.length ? glance(day) : ""}
     ${day.lessons.length ? `<section class="section"><h2 class="section-title">Stunden</h2>${lessonList(day.lessons)}${courseHint(data)}</section>` : ""}
@@ -340,7 +361,12 @@ export async function render(main, params, ctx) {
   });
 
   updateNow(main, day.date);
+  updateBus(main);
   const timer = setInterval(() => updateNow(main, day.date), 30_000);
-  return () => clearInterval(timer);
+  const busTimer = setInterval(() => updateBus(main), 60_000);
+  return () => {
+    clearInterval(timer);
+    clearInterval(busTimer);
+  };
 }
 

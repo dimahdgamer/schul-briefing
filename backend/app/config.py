@@ -28,6 +28,7 @@ class Config:
     tz: ZoneInfo
     demo: bool
     subdivision: str
+    bus_api_url: str = ""
 
     @property
     def https(self) -> bool:
@@ -75,4 +76,5 @@ def load() -> Config:
         tz=ZoneInfo(os.environ.get("TZ", "Europe/Berlin")),
         demo=demo,
         subdivision=os.environ.get("HOLIDAY_SUBDIVISION", "DE-NW"),
+        bus_api_url=os.environ.get("BUS_API_URL", "").strip(),
     )

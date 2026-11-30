@@ -518,12 +518,20 @@ def test_exam_on_other_day_changes_nothing():
     assert own.overlay(lessons, [exam_entry(date="2026-10-07")], [])[:3] == lessons[:3]
 
 
-def test_schulmanager_exams_do_not_hide_lessons():
-    """Nur selbst eingetragene Klausuren legen sich über den Plan, Arbeiten aus Schulmanager nicht."""
-    lessons = day_plan(hours=3)
-    from_school = {"id": "7", "subject": "Mathematik", "date": "2026-10-06", "start": "08:00", "end": "10:15",
+def test_schulmanager_exams_hide_overlapping_lessons():
+    """Auch Arbeiten aus Schulmanager verdrängen die Stunden, die in ihre Zeit fallen."""
+    lessons = day_plan(hours=4)
+    from_school = {"id": "7", "subject": "kein Unterricht", "date": "2026-10-06", "start": "08:00", "end": "10:15",
                    "hour": "1/2", "type": "Klausur", "comment": ""}
-    assert own.overlay(lessons, [from_school], []) == lessons
+    shown = own.overlay(lessons, [from_school], [])
+    assert [(l["state"], l["hour"]) for l in shown] == [("exam", ""), ("regular", "4")]
+
+
+def test_exam_without_times_hides_nothing():
+    lessons = day_plan(hours=3)
+    no_time = {"id": "8", "subject": "Mathematik", "date": "2026-10-06", "start": "", "end": "",
+               "hour": "", "type": "Klausur", "comment": ""}
+    assert own.overlay(lessons, [no_time], []) == lessons
 
 
 def test_bell_hour_at():
@@ -789,3 +797,30 @@ def test_written_only_keeps_exams_of_written_subjects():
     kept = normalize.written_only(exams, ["Mathematik", "Katholische Religion"])
     assert [e["subject"] for e in kept] == ["Mathematik", "Katholische Religionslehre"]
     assert normalize.written_only([{"subject": "Ma"}], ["Mathematik"]) == []  # zu kurz für eine Teilübereinstimmung
+
+
+# ── Eigene Hausaufgaben ──────────────────────────────────────────────
+
+
+def test_own_homework_due_in_next_lesson_of_subject():
+    entry = {"id": "own-1", "subject": "Musik", "text": "Lied üben", "assigned": "2026-10-06", "due": ""}
+    days = {"musik": ["2026-10-05", "2026-10-08", "2026-10-15"]}
+    item = own.homework_item(entry, days, lambda d: d)
+    assert item["due"] == "2026-10-08" and not item["due_estimated"] and item["manual"]
+
+
+def test_own_homework_without_known_lesson_uses_next_school_day():
+    from datetime import date, timedelta
+    entry = {"id": "own-2", "subject": "Unbekannt", "text": "x", "assigned": "2026-10-06", "due": ""}
+    item = own.homework_item(entry, {}, lambda d: d + timedelta(days=1))
+    assert item["due"] == "2026-10-07" and item["due_estimated"]
+
+
+def test_own_homework_fixed_due_and_validation():
+    clean = own.clean_homework({"subject": " Mathe ", "text": "S. 4", "due": "2026-10-09", "assigned": "2026-10-06"})
+    assert clean["subject"] == "Mathe" and clean["due"] == "2026-10-09"
+    item = own.homework_item({"id": "own-3", **clean}, {}, lambda d: d)
+    assert item["due"] == "2026-10-09" and not item["due_estimated"]
+    import pytest
+    with pytest.raises(ValueError):
+        own.clean_homework({"subject": "Mathe", "text": ""})

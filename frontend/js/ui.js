@@ -2,6 +2,12 @@
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
+// Klausurtage trägt die Schule als "kein Unterricht" ein. Dieser Platzhalter soll nicht
+// groß dastehen, sondern der Zeitraum ("5/7. Stunde").
+export function isNoLessonPlaceholder(exam) {
+  return /^\s*kein\s+unterricht\b/i.test(exam?.subject || "");
+}
+
 export function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 }

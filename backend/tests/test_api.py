@@ -812,3 +812,29 @@ def test_only_written_subjects_show_exams_and_notify(client):
     # Keine Meldung über die Geschichte-Arbeit, wohl über die Mathe-Arbeit
     new = main.service.sync._diff("exams", [], plan, date(2099, 10, 1))
     assert [c.title for c in new] == ["Neue Klausur: Mathematik"]
+
+
+def test_own_homework_crud_and_check(client):
+    http, _ = client
+    http.post("/api/login", json={"password": "geheim"})
+    created = http.post("/api/own/homework", json={"subject": "Mathe", "text": "S. 5", "due": "2099-01-05"}).json()
+    items = http.get("/api/homework").json()["items"]
+    mine = [h for h in items if h["id"] == created["id"]]
+    assert mine and mine[0]["manual"] and mine[0]["due"] == "2099-01-05"
+    assert http.post(f"/api/homework/{created['id']}", json={"done": True}).status_code == 200
+    assert [h for h in http.get("/api/homework").json()["items"] if h["id"] == created["id"]][0]["done"]
+    assert http.delete(f"/api/own/homework/{created['id']}").status_code == 200
+    assert not [h for h in http.get("/api/homework").json()["items"] if h["id"] == created["id"]]
+    assert http.post("/api/own/homework", json={"subject": "", "text": "x"}).status_code == 400
+
+
+def test_bus_settings_and_status(client):
+    http, _ = client
+    http.post("/api/login", json={"password": "geheim"})
+    assert http.get("/api/bus").json() == {"enabled": False}
+    saved = http.put("/api/settings", json={"bus_enabled": True, "bus_stop_id": "42", "bus_stop_name": "Schule",
+                                            "bus_line": "7", "bus_time": "07:10", "bus_push": "always"}).json()
+    assert saved["bus_enabled"] and saved["bus_push"] == "always"
+    status = http.get("/api/bus").json()
+    assert status["enabled"] and status["state"] == "late"  # Demo-Modus liefert eine Beispielabfahrt
+    assert http.put("/api/settings", json={"bus_push": "x"}).status_code in (400, 422)

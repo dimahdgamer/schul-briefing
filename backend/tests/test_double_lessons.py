@@ -252,3 +252,18 @@ def test_data_routes_answer_401_without_a_session(client):
     for path in ("/api/overview", "/api/week", "/api/homework", "/api/exams", "/api/absences", "/api/own",
                  "/api/settings", "/api/status", "/api/inbox", "/api/events", "/api/ical", "/api/push/devices"):
         assert anonymous.get(path).status_code == 401, path
+
+
+def test_friend_calendar_drops_lessons_during_school_exam(tmp_path):
+    from app import own
+
+    lessons = [
+        {"id": "a", "date": "2026-10-06", "hour": "1", "start": "08:00", "end": "08:45", "subject": "Musik",
+         "abbr": "", "course": "", "teacher": "", "room": "", "state": "regular", "original_subject": "", "comment": ""},
+        {"id": "b", "date": "2026-10-06", "hour": "5", "start": "11:35", "end": "12:20", "subject": "Kunst",
+         "abbr": "", "course": "", "teacher": "", "room": "", "state": "regular", "original_subject": "", "comment": ""},
+    ]
+    exam = {"id": "7", "subject": "kein Unterricht", "date": "2026-10-06", "start": "08:00", "end": "09:30",
+            "hour": "1/2", "type": "Klausur", "comment": ""}
+    shown = own.overlay(lessons, [exam], [])
+    assert [l["subject"] for l in shown] == ["kein Unterricht", "Kunst"]

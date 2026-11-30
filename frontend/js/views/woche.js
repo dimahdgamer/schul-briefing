@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { editCourse } from "../forms.js";
-import { addDays, errorState, esc, icon, isoWeek, mondayOf, query, skeleton } from "../ui.js";
+import { addDays, errorState, esc, icon, isNoLessonPlaceholder, isoWeek, mondayOf, query, skeleton } from "../ui.js";
 
 export const title = "Woche";
 
@@ -18,7 +18,7 @@ function dayColumn(day, todayIso, index) {
       const hours = e.span || (e.hour ? e.hour.replace("/", "–") : "");
       const time = e.start && e.end ? `${e.start}–${e.end}` : e.start || "";
       const right = [e.type, hours ? "" : time].filter(Boolean).join(" · ");
-      return `<li class="exam-row" title="${esc([e.subject, e.type, time].filter(Boolean).join(" · "))}"><span class="h">${esc(hours || "")}</span><span class="s">${icon("exam", "sm")} ${esc(e.subject)}</span><span class="r">${esc(right)}</span></li>`;
+      return `<li class="exam-row" title="${esc([e.subject, e.type, time].filter(Boolean).join(" · "))}"><span class="h">${esc(hours || "")}</span><span class="s">${icon("exam", "sm")} ${esc(isNoLessonPlaceholder(e) && hours ? e.type : e.subject)}</span><span class="r">${esc(right)}</span></li>`;
     };
     // Eine Beurlaubung ohne Stundenplan-Daten (weit voraus) soll trotzdem sichtbar sein
     const leaves = day.leaves
@@ -27,7 +27,7 @@ function dayColumn(day, todayIso, index) {
     const eventRow = (ev) => `
       <li><span class="h">${icon("calendar-dots", "sm")}</span><span class="s">${esc(ev.title)}</span><span class="r">${ev.all_day ? "" : esc(ev.start.slice(11, 16))}</span></li>`;
     const lessonRow = (l) => {
-      const label = l.state === "cancelled" ? "Entfall" : l.state === "eva" ? "EVA" : l.state === "leave" ? "Beurlaubt" : l.state === "substitution" ? `Vertr. ${l.teacher || ""}` : l.room;
+      const label = l.state === "cancelled" ? "Entfall" : l.state === "eva" ? "EVA" : l.state === "leave" ? "Beurlaubt" : l.state === "substitution" ? `Vertr. ${l.teacher || ""}` : l.state === "external" ? l.room || "Extern" : l.room;
       return `<li class="is-${esc(l.state)}" title="${esc([l.subject, l.teacher, l.room].filter(Boolean).join(" · "))}">
         <span class="h">${esc(l.hour)}</span><span class="s">${esc(l.subject)}</span><span class="r">${esc(label || "")}</span></li>`;
     };

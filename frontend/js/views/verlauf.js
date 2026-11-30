@@ -11,6 +11,7 @@ const CATEGORY = {
   messages: ["chat-circle-text", "blue", "Nachricht"],
   calendar: ["calendar-dots", "green", "Termin"],
   briefing: ["sun-horizon", "", "Briefing"],
+  bus: ["bell-simple", "yellow", "Bus"],
   reminder: ["bell-ringing", "red", "Erinnerung"],
   system: ["warning-circle", "red", "System"],
 };

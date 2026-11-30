@@ -56,6 +56,43 @@ function group(key, title, body) {
 const toggle = (key, s, label) => `<input type="checkbox" class="switch" data-setting="${key}" ${s[key] ? "checked" : ""} aria-label="${esc(label)}" />`;
 const time = (key, s, label) => `<input type="time" class="input" data-setting="${key}" value="${esc(s[key])}" step="300" aria-label="${esc(label)}" />`;
 
+function busSection(s) {
+  const options = (values, current, format) => values
+    .map((v) => `<option value="${v}" ${current === v ? "selected" : ""}>${format(v)}</option>`).join("");
+  return `
+    <div class="card">
+      <div class="field"><div><div class="field-label">Bus-Check</div><div class="field-help">Zeigt in Heute, ob dein Bus pünktlich ist, und meldet sich vor der Abfahrt</div></div>${toggle("bus_enabled", s, "Bus-Check")}</div>
+      <div class="field stack">
+        <div class="field-label">Haltestelle: <span id="bus-stop-name">${esc(s.bus_stop_name || "keine gewählt")}</span></div>
+        <div class="copy-field">
+          <input class="input" id="bus-q" placeholder="Haltestelle suchen" maxlength="60" aria-label="Haltestelle suchen" />
+          <button class="btn small" data-action="bus-search">Suchen</button>
+        </div>
+        <div id="bus-results" class="btn-row"></div>
+      </div>
+      <div class="field"><div><div class="field-label">Linie</div><div class="field-help">z. B. 7 oder SB 15. Leer: jede Linie</div></div>
+        <input class="input" data-setting="bus_line" value="${esc(s.bus_line)}" maxlength="40" aria-label="Linie" /></div>
+      <div class="field"><div class="field-label">Abfahrt</div>
+        <select class="input" data-setting="bus_mode" aria-label="Abfahrt bestimmen">
+          <option value="fixed" ${s.bus_mode === "fixed" ? "selected" : ""}>feste Uhrzeit</option>
+          <option value="auto" ${s.bus_mode === "auto" ? "selected" : ""}>vor der 1. Stunde</option>
+        </select></div>
+      <div class="field"><div class="field-label">Uhrzeit der Abfahrt</div>${time("bus_time", s, "Uhrzeit der Abfahrt")}</div>
+      <div class="field"><div><div class="field-label">Abfahrt vor Schulbeginn</div><div class="field-help">Nur bei „vor der 1. Stunde“</div></div>
+        <select class="input" data-setting="bus_offset" aria-label="Minuten vor Schulbeginn">${options([20, 30, 40, 50, 60, 75, 90], s.bus_offset, (v) => `${v} Min.`)}</select></div>
+      <div class="field"><div><div class="field-label">Meldung vor der Abfahrt</div></div>
+        <select class="input" data-setting="bus_lead" aria-label="Minuten vor der Abfahrt">${options([5, 10, 15, 20, 30, 45, 60], s.bus_lead, (v) => `${v} Min. vorher`)}</select></div>
+      <div class="field"><div class="field-label">Meldung</div>
+        <select class="input" data-setting="bus_push" aria-label="Wann melden">
+          <option value="problems" ${s.bus_push === "problems" ? "selected" : ""}>nur bei Verspätung oder Ausfall</option>
+          <option value="always" ${s.bus_push === "always" ? "selected" : ""}>immer</option>
+          <option value="off" ${s.bus_push === "off" ? "selected" : ""}>keine</option>
+        </select></div>
+      <div class="field"><div class="field-help">Die Fahrplandaten kommen von einer öffentlichen Auskunft und können fehlen.</div>
+        <button class="btn small ghost" data-action="bus-test">Jetzt testen</button></div>
+    </div>`;
+}
+
 function pushSection(state) {
   let body;
   if (!pushSupported()) {
@@ -327,6 +364,8 @@ export async function render(main, params, ctx) {
 
     ${group("briefing", "Morgen-Briefing", briefingSection(s, status, bell))}
 
+    ${group("bus", "Bus-Check", busSection(s))}
+
     ${group("schriftlich", "Schriftliche Fächer", writtenCard)}
 
     ${group("erinnerungen", "Klausur-Erinnerungen", reminders)}
@@ -440,7 +479,7 @@ export async function render(main, params, ctx) {
     input.addEventListener("change", () => {
       const key = input.dataset.setting;
       let value = input.type === "checkbox" ? input.checked : input.value;
-      if (input.tagName === "SELECT") value = Number(value);
+      if (input.tagName === "SELECT" && /^\d+$/.test(value)) value = Number(value);
       if (input.type === "time" && !value) return;
       save({ [key]: value });
     });
@@ -525,6 +564,31 @@ export async function render(main, params, ctx) {
           <strong>${esc(result.push.title)}</strong>
           <span style="white-space:pre-line">${esc(result.push.body)}</span>
         </div>`;
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  main.querySelector('[data-action="bus-search"]')?.addEventListener("click", async () => {
+    const q = main.querySelector("#bus-q").value;
+    const box = main.querySelector("#bus-results");
+    try {
+      const { items } = await api(`/bus/stops?q=${encodeURIComponent(q)}`);
+      box.innerHTML = items.length
+        ? items.map((i) => `<button class="btn small ghost" data-bus-stop="${esc(i.id)}" data-name="${esc(i.name)}">${esc(i.name)}</button>`).join("")
+        : "<span class=\"field-help\">Nichts gefunden.</span>";
+      box.querySelectorAll("[data-bus-stop]").forEach((b) => b.addEventListener("click", () => {
+        main.querySelector("#bus-stop-name").textContent = b.dataset.name;
+        box.innerHTML = "";
+        save({ bus_stop_id: b.dataset.busStop, bus_stop_name: b.dataset.name });
+      }));
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+  on("bus-test", async () => {
+    try {
+      const r = await api("/bus/test", { method: "POST" });
+      toast(r.sent ? (r.delivered ? "Bus-Meldung gesendet" : "Kein Gerät registriert") : r.text || "Nichts zu melden", r.delivered ? "info" : "error");
     } catch (error) {
       toast(error.message, "error");
     }
