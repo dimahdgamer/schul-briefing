@@ -1312,6 +1312,16 @@ input[type="time"].input {
   min-height: 36px;
 }
 
+/* Bus-Check: eine Zeile je erster Stunde */
+.bus-hour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
 .copy-field {
   display: flex;
   gap: 8px;
@@ -2346,4 +2356,7 @@ kbd {
 }
 .exam-actions {
   margin-top: 8px;
+}
+.card > [data-bus-only]:not([hidden]) {
+  border-top: 1px solid var(--border);
 }

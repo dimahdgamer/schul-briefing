@@ -97,9 +97,10 @@ class Scheduler:
         school_day = cal.is_school_day(today)
 
         # Bus-Check: kurz vor der Abfahrt, enges Fenster (eine späte Meldung nach Abfahrt nützt nichts)
-        if settings["bus_enabled"] and settings["bus_stop_id"] and settings["bus_push"] != "off" and school_day \
+        if settings["bus_enabled"] and settings["bus_push"] != "off" and school_day \
                 and db.get("sent_bus") != today_iso and not app.briefing_skipped(today):
-            departure = app.bus_departure(today)
+            plan = app.bus_plan(today)
+            departure = plan.get("at") if plan else None
             if departure is not None:
                 depart_min = departure.hour * 60 + departure.minute
                 start_min = depart_min - settings["bus_lead"]

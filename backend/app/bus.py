@@ -71,15 +71,19 @@ def _efa_departure(event: dict[str, Any]) -> dict[str, Any]:
 
 
 def pick_departure(
-    departures: list[dict[str, Any]], target: datetime, line: str, tz: ZoneInfo
+    departures: list[dict[str, Any]], target: datetime, line: str, tz: ZoneInfo, direction: str = ""
 ) -> dict[str, Any] | None:
-    """Die Abfahrt der gewünschten Linie, deren geplante Zeit der gewünschten am nächsten liegt."""
+    """Die Abfahrt der gewünschten Linie (und Richtung, falls angegeben), deren geplante Zeit der gewünschten
+    am nächsten liegt."""
     wanted = _line_key(line)
+    toward = " ".join(direction.casefold().split())
     best: tuple[float, dict[str, Any]] | None = None
     for dep in departures:
         if not isinstance(dep, dict):
             continue
         if wanted and wanted != _line_key(str((dep.get("line") or {}).get("name") or "")):
+            continue
+        if toward and toward != " ".join(str(dep.get("direction") or "").casefold().split()):
             continue
         planned = _parse(dep.get("plannedWhen") or dep.get("when"), tz)
         if planned is None:
@@ -150,15 +154,32 @@ class Bus:
         return [{"id": str(i["id"]), "name": str(i.get("name") or i["id"])} for i in stops[:8]]
 
     async def departures(self, stop_id: str, target: datetime) -> list[dict[str, Any]]:
-        key = (stop_id, target.strftime("%Y-%m-%dT%H:%M"))
+        return await self._departures_from(stop_id, target - timedelta(minutes=MATCH_WINDOW_MINUTES))
+
+    async def choices(self, stop_id: str, start: datetime, end: datetime) -> list[dict[str, str]]:
+        """Planmäßige Abfahrten zwischen `start` und `end`, zum Auswählen einer Verbindung."""
+        if self.demo:
+            first = start + timedelta(minutes=20)
+            return [{"time": (first + timedelta(minutes=m)).strftime("%H:%M"), "line": line, "direction": "Schule",
+                     "platform": ""} for m, line in ((0, "7"), (15, "SB 15"), (30, "7"))]
+        out = []
+        for dep in await self._departures_from(stop_id, start):
+            planned = _parse(dep.get("plannedWhen"), self.tz)
+            if planned is None or not start <= planned <= end or not dep["line"]["name"]:
+                continue
+            out.append({"time": planned.strftime("%H:%M"), "line": dep["line"]["name"],
+                        "direction": dep["direction"], "platform": dep["platform"]})
+        return out
+
+    async def _departures_from(self, stop_id: str, start: datetime) -> list[dict[str, Any]]:
+        start = start.astimezone(self.tz)
+        key = (stop_id, start.strftime("%Y-%m-%dT%H:%M"))
         cached = self._cache.get(key)
         if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
-        start = target - timedelta(minutes=MATCH_WINDOW_MINUTES)
-        start = start.astimezone(self.tz)
         data = await self._get("/XML_DM_REQUEST", {
             "outputFormat": "rapidJSON", "type_dm": "stop", "name_dm": stop_id, "mode": "direct",
-            "useRealtime": 1, "limit": 60, "itdDate": start.strftime("%Y%m%d"), "itdTime": start.strftime("%H%M"),
+            "useRealtime": 1, "limit": 80, "itdDate": start.strftime("%Y%m%d"), "itdTime": start.strftime("%H%M"),
             "itdTripDateTimeDepArr": "dep", "language": "de",
         })
         events = data.get("stopEvents") if isinstance(data, dict) else None
@@ -167,7 +188,7 @@ class Bus:
         self._cache[key] = (time.monotonic(), items)
         return items
 
-    async def status(self, stop_id: str, line: str, target: datetime) -> dict[str, Any]:
+    async def status(self, stop_id: str, line: str, target: datetime, direction: str = "") -> dict[str, Any]:
         """Status der Abfahrt um `target`. Fehler der Auskunft kommen als state "error"."""
         if self.demo:
             planned = target.strftime("%H:%M")
@@ -182,4 +203,4 @@ class Bus:
             departures = await self.departures(stop_id, target)
         except BusError as exc:
             return {"state": "error", "text": str(exc)}
-        return describe(pick_departure(departures, target, line, self.tz), self.tz)
+        return describe(pick_departure(departures, target, line, self.tz, direction), self.tz)

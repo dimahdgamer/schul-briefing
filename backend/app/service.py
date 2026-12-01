@@ -503,6 +503,49 @@ class AppService:
 
     # ── Bus ──────────────────────────────────────────────────────────
 
+    def bus_plan(self, day: date) -> dict[str, Any] | None:
+        """Welcher Bus am Tag gilt.
+
+        None: Bus-Check aus oder nichts eingerichtet. Mit "at": Haltestelle, Linie und gewünschte Abfahrt.
+        Sonst {"state", "text"}: heute kein Bus nötig ("none") oder für die erste Stunde nichts gewählt ("unset")."""
+        settings = self.db.settings()
+        if not settings["bus_enabled"]:
+            return None
+        if settings["bus_mode"] != "by_hour":
+            if not settings["bus_stop_id"]:
+                return None
+            at = self.bus_departure(day)
+            if at is None:
+                return {"state": "none", "text": "Kein Unterricht, kein Bus nötig."}
+            return {"stop_id": settings["bus_stop_id"], "stop_name": settings["bus_stop_name"],
+                    "line": settings["bus_line"], "at": at}
+        by_hour = settings["bus_by_hour"]
+        if not by_hour:
+            return None
+        summary = self.day(day)
+        if not summary.get("start"):
+            return {"state": "none", "text": "Kein Unterricht, kein Bus nötig."}
+        first = summary.get("first_lesson") or {}
+        hour = bell.first_number(str(first.get("hour") or "")) or bell.hour_at(summary["start"])
+        entry = by_hour.get(hour)
+        if not entry:
+            return {"state": "unset", "hour": hour,
+                    "text": f"Für Beginn zur {hour}. Stunde ist keine Verbindung gewählt."}
+        hh, mm = map(int, entry["time"].split(":"))
+        return {"stop_id": entry["stop_id"], "stop_name": entry["stop_name"], "line": entry["line"], "hour": hour,
+                "direction": entry.get("direction", ""),
+                "at": datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.cfg.tz)}
+
+    async def bus_choices(self, stop_id: str, hour: str) -> dict[str, Any]:
+        """Abfahrten an einer Haltestelle vor Beginn der Stunde `hour`, am nächsten Schultag."""
+        if hour not in bell.CLASS_HOURS:
+            raise ValueError("Unbekannte Stunde")
+        day = self.calendar.next_school_day(self.today(), include_today=True)
+        hh, mm = map(int, bell.CLASS_HOURS[hour][0].split(":"))
+        lesson = datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.cfg.tz)
+        items = await self.bus.choices(stop_id, lesson - timedelta(minutes=90), lesson - timedelta(minutes=5))
+        return {"date": day.isoformat(), "hour": hour, "start": bell.CLASS_HOURS[hour][0], "items": items}
+
     def bus_departure(self, day: date) -> datetime | None:
         """Gewünschte Abfahrt am Tag: feste Uhrzeit oder X Minuten vor der ersten Stunde."""
         settings = self.db.settings()
@@ -519,22 +562,22 @@ class AppService:
 
     async def bus_status(self, day: date | None = None) -> dict[str, Any]:
         """Status des Busses für den Tag. `enabled` ist False, solange keine Haltestelle gewählt ist."""
-        settings = self.db.settings()
         day = day or self.today()
-        if not settings["bus_enabled"] or not settings["bus_stop_id"]:
+        plan = self.bus_plan(day)
+        if plan is None:
             return {"enabled": False}
-        at = self.bus_departure(day)
-        if at is None:
-            return {"enabled": True, "date": day.isoformat(), "state": "none", "text": "Kein Unterricht, kein Bus nötig."}
-        status = await self.bus.status(settings["bus_stop_id"], settings["bus_line"], at)
-        return {"enabled": True, "date": day.isoformat(), "stop": settings["bus_stop_name"],
-                "wanted": at.strftime("%H:%M"), **status}
+        if "at" not in plan:
+            return {"enabled": True, "date": day.isoformat(), **plan}
+        at = plan["at"]
+        status = await self.bus.status(plan["stop_id"], plan["line"], at, plan.get("direction", ""))
+        return {"enabled": True, "date": day.isoformat(), "stop": plan["stop_name"],
+                "wanted": at.strftime("%H:%M"), **({"hour": plan["hour"]} if plan.get("hour") else {}), **status}
 
     async def send_bus_alert(self, day: date | None = None, force: bool = False) -> dict[str, Any]:
         """Meldung zum Bus. Je nach Einstellung immer oder nur bei Verspätung/Ausfall. `force` für den Test."""
         settings = self.db.settings()
         status = await self.bus_status(day)
-        if not status.get("enabled") or status.get("state") in (None, "none"):
+        if not status.get("enabled") or status.get("state") in (None, "none", "unset"):
             return {**status, "sent": False}
         mode = settings["bus_push"]
         problem = status["state"] in ("late", "cancelled")

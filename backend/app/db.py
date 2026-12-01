@@ -84,7 +84,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "notify_absences": True,
     # Fächer mit Klausur. Leer: alle Klassenarbeiten aus Schulmanager zeigen. Sonst nur die dieser Fächer.
     "written_subjects": [],
-    # Bus-Check: Haltestelle, Linie und Abfahrt. "fixed": bus_time, "auto": bus_offset Minuten vor der ersten Stunde.
+    # Bus-Check: Haltestelle, Linie und Abfahrt. "fixed": bus_time, "auto": bus_offset Minuten vor der ersten Stunde,
+    # "by_hour": eigene Verbindung je erster Stunde aus bus_by_hour {"3": {stop_id, stop_name, line, time, direction}}.
     "bus_enabled": False,
     "bus_stop_id": "",
     "bus_stop_name": "",
@@ -92,6 +93,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "bus_mode": "fixed",
     "bus_time": "07:10",
     "bus_offset": 40,
+    "bus_by_hour": {},
     "bus_lead": 20,  # so viele Minuten vor der Abfahrt kommt die Meldung
     "bus_push": "problems",  # "problems": nur bei Verspätung oder Ausfall, "always": immer, "off": keine Meldung
     "poll_interval": 15,
@@ -107,6 +109,30 @@ SETTING_LIMITS = {
     "bus_offset": (5, 180),
     "bus_lead": (0, 120),
 }
+
+
+def _bus_by_hour(current: dict[str, Any], patch: Any) -> dict[str, Any]:
+    """Verbindungen je erster Stunde ändern. Ein Eintrag mit Wert null wird gelöscht."""
+    if not isinstance(patch, dict):
+        raise ValueError("bus_by_hour muss ein Objekt sein")
+    merged = dict(current)
+    for hour, entry in patch.items():
+        hour = str(hour)
+        if not hour.isdigit() or not 1 <= int(hour) <= 11:
+            raise ValueError("Unbekannte Stunde im Bus-Check")
+        if entry is None:
+            merged.pop(hour, None)
+            continue
+        if not isinstance(entry, dict) or not str(entry.get("stop_id") or "").strip():
+            raise ValueError("Für die Verbindung fehlt die Haltestelle")
+        merged[hour] = {
+            "stop_id": " ".join(str(entry["stop_id"]).split())[:80],
+            "stop_name": " ".join(str(entry.get("stop_name") or "").split())[:80],
+            "line": " ".join(str(entry.get("line") or "").split())[:40],
+            "direction": " ".join(str(entry.get("direction") or "").split())[:80],
+            "time": _validate_time(str(entry.get("time") or "")),
+        }
+    return merged
 
 
 def now_iso() -> str:
@@ -171,6 +197,8 @@ class Database:
             default = DEFAULT_SETTINGS[key]
             if isinstance(default, bool):
                 current[key] = bool(value)
+            elif key == "bus_by_hour":
+                current[key] = _bus_by_hour(current[key], value)
             elif isinstance(default, dict):
                 merged = dict(current[key])
                 for hour, at in dict(value).items():
@@ -184,8 +212,8 @@ class Database:
             elif key in ("bus_stop_id", "bus_stop_name", "bus_line"):
                 current[key] = " ".join(str(value or "").split())[:80]
             elif key == "bus_mode":
-                if value not in ("fixed", "auto"):
-                    raise ValueError("bus_mode muss fixed oder auto sein")
+                if value not in ("fixed", "auto", "by_hour"):
+                    raise ValueError("bus_mode muss fixed, auto oder by_hour sein")
                 current[key] = value
             elif key == "bus_push":
                 if value not in ("problems", "always", "off"):

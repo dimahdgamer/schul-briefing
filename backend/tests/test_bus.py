@@ -89,3 +89,26 @@ def test_line_names_match_with_or_without_prefix():
     assert bus.pick_departure(deps, at("07:10"), "Bus 759", TZ)["line"]["name"] == "759"
     assert bus.pick_departure(deps, at("07:10"), "o15", TZ)["line"]["name"] == "O15"
     assert bus.pick_departure(deps, at("07:10"), "75", TZ) is None
+
+
+def test_choices_lists_planned_departures_in_window():
+    import asyncio
+
+    client = bus.Bus("http://127.0.0.1:9", TZ)
+
+    async def fake(_stop, _start):
+        return [bus._efa_departure(efa_event("2026-10-06T06:50:00Z", "2026-10-06T06:58:00Z", number="759")),
+                bus._efa_departure(efa_event("2026-10-06T07:30:00Z", number="O15")),
+                bus._efa_departure(efa_event("2026-10-06T08:00:00Z", number="771"))]
+
+    client._departures_from = fake
+    items = asyncio.run(client.choices("de:05158:19259", at("08:15"), at("09:40")))
+    assert [(i["time"], i["line"]) for i in items] == [("08:50", "759"), ("09:30", "O15")]
+
+
+def test_direction_picks_the_right_way():
+    deps = [bus._efa_departure(efa_event("2026-10-06T05:08:00Z", number="751")),
+            bus._efa_departure(efa_event("2026-10-06T05:12:00Z", number="751"))]
+    deps[1]["direction"] = "D-Angermund S"
+    assert bus.pick_departure(deps, at("07:11"), "751", TZ)["direction"] == "D-Angermund S"
+    assert bus.pick_departure(deps, at("07:11"), "751", TZ, "Ratingen Ost S")["plannedWhen"].startswith("2026-10-06T05:08")

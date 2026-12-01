@@ -56,9 +56,32 @@ function group(key, title, body) {
 const toggle = (key, s, label) => `<input type="checkbox" class="switch" data-setting="${key}" ${s[key] ? "checked" : ""} aria-label="${esc(label)}" />`;
 const time = (key, s, label) => `<input type="time" class="input" data-setting="${key}" value="${esc(s[key])}" step="300" aria-label="${esc(label)}" />`;
 
-function busSection(s) {
+function busConnectionText(entry) {
+  if (!entry) return '<span class="faint">keine Verbindung</span>';
+  const line = entry.line ? `${esc(entry.line)} ` : "";
+  const direction = entry.direction ? ` → ${esc(entry.direction)}` : "";
+  return `<span class="mono">${esc(entry.time)}</span> ${line}ab ${esc(entry.stop_name || "Haltestelle")}${direction}`;
+}
+
+function busHourRows(s, bell) {
+  return bell.hours.filter((h) => h.hour in s.briefing_by_hour).map((h) => `
+    <div class="field stack" data-bus-hour="${esc(h.hour)}">
+      <div class="bus-hour-head">
+        <span><span class="mono">${esc(h.hour)}.</span> Stunde <span class="muted mono">${esc(h.start)}</span></span>
+        <span class="btn-row">
+          <button type="button" class="btn small" data-bus-pick="${esc(h.hour)}">Wählen</button>
+          ${s.bus_by_hour[h.hour] ? `<button type="button" class="btn small ghost" data-bus-clear="${esc(h.hour)}" aria-label="Verbindung zur ${esc(h.hour)}. Stunde entfernen">Entfernen</button>` : ""}
+        </span>
+      </div>
+      <div class="field-help" data-bus-text="${esc(h.hour)}">${busConnectionText(s.bus_by_hour[h.hour])}</div>
+      <div class="btn-row" data-bus-choices="${esc(h.hour)}"></div>
+    </div>`).join("");
+}
+
+function busSection(s, bell) {
   const options = (values, current, format) => values
     .map((v) => `<option value="${v}" ${current === v ? "selected" : ""}>${format(v)}</option>`).join("");
+  const byHour = s.bus_mode === "by_hour";
   return `
     <div class="card">
       <div class="field"><div><div class="field-label">Bus-Check</div><div class="field-help">Zeigt in Heute, ob dein Bus pünktlich ist, und meldet sich vor der Abfahrt</div></div>${toggle("bus_enabled", s, "Bus-Check")}</div>
@@ -70,16 +93,23 @@ function busSection(s) {
         </div>
         <div id="bus-results" class="btn-row"></div>
       </div>
-      <div class="field"><div><div class="field-label">Linie</div><div class="field-help">z. B. 7 oder SB 15. Leer: jede Linie</div></div>
-        <input class="input" data-setting="bus_line" value="${esc(s.bus_line)}" maxlength="40" aria-label="Linie" /></div>
       <div class="field"><div class="field-label">Abfahrt</div>
         <select class="input" data-setting="bus_mode" aria-label="Abfahrt bestimmen">
+          <option value="by_hour" ${byHour ? "selected" : ""}>je nach erster Stunde</option>
           <option value="fixed" ${s.bus_mode === "fixed" ? "selected" : ""}>feste Uhrzeit</option>
           <option value="auto" ${s.bus_mode === "auto" ? "selected" : ""}>vor der 1. Stunde</option>
         </select></div>
-      <div class="field"><div class="field-label">Uhrzeit der Abfahrt</div>${time("bus_time", s, "Uhrzeit der Abfahrt")}</div>
-      <div class="field"><div><div class="field-label">Abfahrt vor Schulbeginn</div><div class="field-help">Nur bei „vor der 1. Stunde“</div></div>
-        <select class="input" data-setting="bus_offset" aria-label="Minuten vor Schulbeginn">${options([20, 30, 40, 50, 60, 75, 90], s.bus_offset, (v) => `${v} Min.`)}</select></div>
+      <div data-bus-only="by_hour" ${byHour ? "" : "hidden"}>
+        <div class="field"><div class="field-help">Für jede Stunde, mit der dein Tag beginnen kann, eine Abfahrt wählen. Die Liste zeigt die Abfahrten der Haltestelle oben vor Beginn der Stunde. Es gilt die erste Stunde, die wirklich stattfindet.</div></div>
+        ${busHourRows(s, bell)}
+      </div>
+      <div data-bus-only="single" ${byHour ? "hidden" : ""}>
+        <div class="field"><div><div class="field-label">Linie</div><div class="field-help">z. B. 7 oder SB 15. Leer: jede Linie</div></div>
+          <input class="input" data-setting="bus_line" value="${esc(s.bus_line)}" maxlength="40" aria-label="Linie" /></div>
+        <div class="field"><div class="field-label">Uhrzeit der Abfahrt</div>${time("bus_time", s, "Uhrzeit der Abfahrt")}</div>
+        <div class="field"><div><div class="field-label">Abfahrt vor Schulbeginn</div><div class="field-help">Nur bei „vor der 1. Stunde“</div></div>
+          <select class="input" data-setting="bus_offset" aria-label="Minuten vor Schulbeginn">${options([20, 30, 40, 50, 60, 75, 90], s.bus_offset, (v) => `${v} Min.`)}</select></div>
+      </div>
       <div class="field"><div><div class="field-label">Meldung vor der Abfahrt</div></div>
         <select class="input" data-setting="bus_lead" aria-label="Minuten vor der Abfahrt">${options([5, 10, 15, 20, 30, 45, 60], s.bus_lead, (v) => `${v} Min. vorher`)}</select></div>
       <div class="field"><div class="field-label">Meldung</div>
@@ -364,7 +394,7 @@ export async function render(main, params, ctx) {
 
     ${group("briefing", "Morgen-Briefing", briefingSection(s, status, bell))}
 
-    ${group("bus", "Bus-Check", busSection(s))}
+    ${group("bus", "Bus-Check", busSection(s, bell))}
 
     ${group("schriftlich", "Schriftliche Fächer", writtenCard)}
 
@@ -578,6 +608,7 @@ export async function render(main, params, ctx) {
         : "<span class=\"field-help\">Nichts gefunden.</span>";
       box.querySelectorAll("[data-bus-stop]").forEach((b) => b.addEventListener("click", () => {
         main.querySelector("#bus-stop-name").textContent = b.dataset.name;
+        busStop = { id: b.dataset.busStop, name: b.dataset.name };
         box.innerHTML = "";
         save({ bus_stop_id: b.dataset.busStop, bus_stop_name: b.dataset.name });
       }));
@@ -585,6 +616,57 @@ export async function render(main, params, ctx) {
       toast(error.message, "error");
     }
   });
+  // Bus-Verbindung je erster Stunde: Abfahrten der gewählten Haltestelle laden und eine antippen
+  let busStop = { id: s.bus_stop_id, name: s.bus_stop_name };
+  main.querySelector('[data-setting="bus_mode"]')?.addEventListener("change", (event) => {
+    const byHour = event.target.value === "by_hour";
+    main.querySelector('[data-bus-only="by_hour"]').hidden = !byHour;
+    main.querySelector('[data-bus-only="single"]').hidden = byHour;
+  });
+  const saveConnection = async (hour, entry) => {
+    try {
+      const fresh = await api("/settings", { method: "PUT", body: { bus_by_hour: { [hour]: entry } } });
+      Object.assign(s, fresh);
+      const row = main.querySelector(`[data-bus-hour="${hour}"]`);
+      row.querySelector(`[data-bus-text="${hour}"]`).innerHTML = busConnectionText(fresh.bus_by_hour[hour]);
+      row.querySelector(`[data-bus-choices="${hour}"]`).innerHTML = "";
+      const buttons = row.querySelector(".bus-hour-head .btn-row");
+      buttons.querySelector("[data-bus-clear]")?.remove();
+      if (entry) {
+        buttons.insertAdjacentHTML("beforeend", `<button type="button" class="btn small ghost" data-bus-clear="${esc(hour)}" aria-label="Verbindung zur ${esc(hour)}. Stunde entfernen">Entfernen</button>`);
+        buttons.querySelector("[data-bus-clear]").addEventListener("click", () => saveConnection(hour, null));
+      }
+      toast(entry ? `Verbindung für die ${hour}. Stunde gespeichert` : "Verbindung entfernt");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  };
+  main.querySelectorAll("[data-bus-clear]").forEach((b) => b.addEventListener("click", () => saveConnection(b.dataset.busClear, null)));
+  main.querySelectorAll("[data-bus-pick]").forEach((button) => button.addEventListener("click", async () => {
+    const hour = button.dataset.busPick;
+    const box = main.querySelector(`[data-bus-choices="${hour}"]`);
+    if (!busStop.id) {
+      toast("Bitte zuerst oben eine Haltestelle suchen und wählen", "error");
+      return;
+    }
+    box.innerHTML = '<span class="field-help">Abfahrten werden geladen …</span>';
+    try {
+      const data = await api(`/bus/choices?stop=${encodeURIComponent(busStop.id)}&hour=${encodeURIComponent(hour)}`);
+      if (!data.items.length) {
+        box.innerHTML = `<span class="field-help">Keine Abfahrten ab ${esc(busStop.name)} vor ${esc(data.start)} gefunden.</span>`;
+        return;
+      }
+      box.innerHTML = `<span class="field-help" style="flex-basis:100%">Abfahrten ab ${esc(busStop.name)} am ${esc(shortDate(data.date))}:</span>`
+        + data.items.map((item, i) => `<button type="button" class="btn small ghost" data-choice="${i}"><span class="mono">${esc(item.time)}</span>&nbsp;${esc(item.line)} → ${esc(item.direction)}</button>`).join("");
+      box.querySelectorAll("[data-choice]").forEach((b) => b.addEventListener("click", () => {
+        const item = data.items[Number(b.dataset.choice)];
+        saveConnection(hour, { stop_id: busStop.id, stop_name: busStop.name, line: item.line, direction: item.direction, time: item.time });
+      }));
+    } catch (error) {
+      box.innerHTML = "";
+      toast(error.message, "error");
+    }
+  }));
   on("bus-test", async () => {
     try {
       const r = await api("/bus/test", { method: "POST" });
