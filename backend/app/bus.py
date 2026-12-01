@@ -1,9 +1,10 @@
 """Bus-Check: Ist mein Bus pünktlich?
 
-Fragt eine öffentliche HAFAS-REST-Schnittstelle ("transport.rest", Standard `v6.db.transport.rest`)
+Fragt die öffentliche EFA-Auskunft des VRR (Standard `https://efa.vrr.de/standard`, Format rapidJSON)
 nach den Abfahrten einer Haltestelle und sucht die Fahrt, die zur gewählten Abfahrtszeit gehört.
-Die Adresse lässt sich mit `BUS_API_URL` ändern. Fehler der Schnittstelle führen nie zu einem
-Absturz: Der Status ist dann "unknown".
+Die Adresse lässt sich mit `BUS_API_URL` ändern. Die EFA-Abfahrten werden in ein einfaches Format
+umgewandelt (`line.name`, `plannedWhen`, `when`, `direction`, `platform`, `cancelled`).
+Fehler der Schnittstelle führen nie zu einem Absturz: Der Status ist dann "error" oder "unknown".
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-DEFAULT_URL = "https://v6.db.transport.rest"
+DEFAULT_URL = "https://efa.vrr.de/standard"
 CACHE_SECONDS = 45
 LATE_FROM_MINUTES = 3  # ab so vielen Minuten gilt der Bus als verspätet
 MATCH_WINDOW_MINUTES = 25  # so weit darf die geplante Abfahrt von der gewünschten abweichen
@@ -37,17 +38,48 @@ def _parse(value: Any, tz: ZoneInfo) -> datetime | None:
         return None
 
 
+_LINE_PREFIXES = ("niederflurbus", "schnellbus", "bus", "linie", "tram", "strab", "niederflurstrab", "stadtbahn",
+                  "u-bahn", "s-bahn")
+
+
+def _line_key(line: str) -> str:
+    """Vergleichsform einer Linie: "Bus 759", "Linie 759" und "759" sind gleich."""
+    key = " ".join(line.casefold().split())
+    for prefix in _LINE_PREFIXES:
+        if key.startswith(prefix + " "):
+            key = key[len(prefix) + 1:]
+            break
+    return key.replace(" ", "")
+
+
+def _efa_departure(event: dict[str, Any]) -> dict[str, Any]:
+    """Eine EFA-Abfahrt (stopEvent) im einfachen Format."""
+    transport = event.get("transportation") or {}
+    location = event.get("location") or {}
+    props = location.get("properties") or {}
+    status = event.get("realtimeStatus") or []
+    planned = event.get("departureTimePlanned")
+    return {
+        "line": {"name": str(transport.get("disassembledName") or transport.get("number") or transport.get("name") or "")},
+        "plannedWhen": planned,
+        "when": event.get("departureTimeEstimated") or planned,
+        "delay": None,
+        "direction": str((transport.get("destination") or {}).get("name") or ""),
+        "platform": str(props.get("platformName") or props.get("platform") or ""),
+        "cancelled": bool(event.get("isCancelled")) or "TRIP_CANCELLED" in status,
+    }
+
+
 def pick_departure(
     departures: list[dict[str, Any]], target: datetime, line: str, tz: ZoneInfo
 ) -> dict[str, Any] | None:
     """Die Abfahrt der gewünschten Linie, deren geplante Zeit der gewünschten am nächsten liegt."""
-    wanted = " ".join(line.casefold().split())
+    wanted = _line_key(line)
     best: tuple[float, dict[str, Any]] | None = None
     for dep in departures:
         if not isinstance(dep, dict):
             continue
-        name = " ".join(str((dep.get("line") or {}).get("name") or "").casefold().split())
-        if wanted and wanted != name and wanted.replace(" ", "") != name.replace(" ", ""):
+        if wanted and wanted != _line_key(str((dep.get("line") or {}).get("name") or "")):
             continue
         planned = _parse(dep.get("plannedWhen") or dep.get("when"), tz)
         if planned is None:
@@ -108,13 +140,14 @@ class Bus:
             return []
         if self.demo:
             return [{"id": "demo-1", "name": "Demo Schulzentrum"}]
-        data = await self._get("/locations", {"query": query, "results": 8, "stops": "true",
-                                              "addresses": "false", "poi": "false"})
-        out = []
-        for item in data if isinstance(data, list) else []:
-            if isinstance(item, dict) and item.get("type") in ("stop", "station") and item.get("id"):
-                out.append({"id": str(item["id"]), "name": str(item.get("name") or item["id"])})
-        return out
+        data = await self._get("/XML_STOPFINDER_REQUEST", {
+            "outputFormat": "rapidJSON", "type_sf": "any", "name_sf": query, "anyObjFilter_sf": 2,
+            "anyMaxSizeHitList": 8, "language": "de",
+        })
+        items = data.get("locations") if isinstance(data, dict) else None
+        stops = [i for i in items or [] if isinstance(i, dict) and i.get("type") == "stop" and i.get("id")]
+        stops.sort(key=lambda i: -(i.get("matchQuality") or 0))
+        return [{"id": str(i["id"]), "name": str(i.get("name") or i["id"])} for i in stops[:8]]
 
     async def departures(self, stop_id: str, target: datetime) -> list[dict[str, Any]]:
         key = (stop_id, target.strftime("%Y-%m-%dT%H:%M"))
@@ -122,12 +155,14 @@ class Bus:
         if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
             return cached[1]
         start = target - timedelta(minutes=MATCH_WINDOW_MINUTES)
-        data = await self._get(f"/stops/{stop_id}/departures", {
-            "when": start.isoformat(), "duration": 2 * MATCH_WINDOW_MINUTES + 10, "results": 60,
-            "remarks": "false", "language": "de",
+        start = start.astimezone(self.tz)
+        data = await self._get("/XML_DM_REQUEST", {
+            "outputFormat": "rapidJSON", "type_dm": "stop", "name_dm": stop_id, "mode": "direct",
+            "useRealtime": 1, "limit": 60, "itdDate": start.strftime("%Y%m%d"), "itdTime": start.strftime("%H%M"),
+            "itdTripDateTimeDepArr": "dep", "language": "de",
         })
-        items = data.get("departures") if isinstance(data, dict) else data
-        items = [d for d in items or [] if isinstance(d, dict)]
+        events = data.get("stopEvents") if isinstance(data, dict) else None
+        items = [_efa_departure(e) for e in events or [] if isinstance(e, dict)]
         self._cache = {k: v for k, v in self._cache.items() if time.monotonic() - v[0] < CACHE_SECONDS}
         self._cache[key] = (time.monotonic(), items)
         return items
@@ -140,6 +175,9 @@ class Bus:
             return {"state": "late", "line": line or "Bus 7", "direction": "Schule", "planned": planned,
                     "actual": actual, "delay": 4, "platform": "",
                     "text": f"{line or 'Bus 7'} um {planned} hat 4 Min Verspätung (kommt {actual})."}
+        if not stop_id.startswith("de:"):
+            # Haltestellen-Nummern der früheren DB-Auskunft kennt die VRR-Auskunft nicht.
+            return {"state": "error", "text": "Bitte die Haltestelle in den Einstellungen neu wählen."}
         try:
             departures = await self.departures(stop_id, target)
         except BusError as exc:

@@ -39,5 +39,53 @@ def test_unreachable_service_gives_error_state():
     import asyncio
 
     client = bus.Bus("http://127.0.0.1:9", TZ)
-    result = asyncio.run(client.status("123", "7", at("07:10")))
+    result = asyncio.run(client.status("de:05158:18213", "7", at("07:10")))
     assert result["state"] == "error"
+
+
+def test_old_stop_id_asks_to_choose_again():
+    import asyncio
+
+    result = asyncio.run(bus.Bus("http://127.0.0.1:9", TZ).status("8000085", "7", at("07:10")))
+    assert result["state"] == "error" and "neu wählen" in result["text"]
+
+
+def efa_event(planned, estimated=None, number="759", status=("MONITORED",), cancelled=None):
+    event = {
+        "departureTimePlanned": planned,
+        "realtimeStatus": list(status),
+        "location": {"properties": {"platformName": "4"}},
+        "transportation": {"name": f"Niederflurbus {number}", "number": number, "disassembledName": number,
+                           "destination": {"name": "Ratingen Ost S"}},
+    }
+    if estimated:
+        event["departureTimeEstimated"] = estimated
+    if cancelled is not None:
+        event["isCancelled"] = cancelled
+    return event
+
+
+def test_efa_event_is_converted():
+    dep = bus._efa_departure(efa_event("2026-10-06T05:10:00Z", "2026-10-06T05:16:00Z"))
+    assert dep["line"]["name"] == "759" and dep["direction"] == "Ratingen Ost S" and dep["platform"] == "4"
+    info = bus.describe(dep, TZ)
+    assert (info["state"], info["planned"], info["actual"], info["delay"]) == ("late", "07:10", "07:16", 6)
+
+
+def test_efa_event_without_realtime_counts_as_planned():
+    info = bus.describe(bus._efa_departure(efa_event("2026-10-06T05:10:00Z", status=())), TZ)
+    assert info["state"] == "ontime" and info["actual"] == "07:10"
+
+
+def test_efa_cancelled_trip():
+    by_status = bus._efa_departure(efa_event("2026-10-06T05:10:00Z", status=("MONITORED", "TRIP_CANCELLED")))
+    by_flag = bus._efa_departure(efa_event("2026-10-06T05:10:00Z", cancelled=True))
+    assert bus.describe(by_status, TZ)["state"] == bus.describe(by_flag, TZ)["state"] == "cancelled"
+
+
+def test_line_names_match_with_or_without_prefix():
+    deps = [bus._efa_departure(efa_event("2026-10-06T05:10:00Z", number="759")),
+            bus._efa_departure(efa_event("2026-10-06T05:10:00Z", number="O15"))]
+    assert bus.pick_departure(deps, at("07:10"), "Bus 759", TZ)["line"]["name"] == "759"
+    assert bus.pick_departure(deps, at("07:10"), "o15", TZ)["line"]["name"] == "O15"
+    assert bus.pick_departure(deps, at("07:10"), "75", TZ) is None
