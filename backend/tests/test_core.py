@@ -31,6 +31,19 @@ def raw_lesson(day: str, hour: str, subject: str, teacher: str = "Kowalski", roo
 
 # ── Normalisierung ───────────────────────────────────────────────────
 
+def _event(**extra):
+    item = {"date": "2026-12-02", "classHour": {"number": "1"}, "type": "event",
+            "event": {"text": "Gottesdienst", "teachers": [{"lastname": "Brüsseler"}], "rooms": [{"name": "KAPELLE"}]}}
+    item.update(extra)
+    return item
+
+
+def test_event_keeps_text_teacher_and_room():
+    new = normalize.lessons([_event(isNew=True, isSubstitution=False)])[0]
+    assert (new["subject"], new["room"], new["teacher"], new["state"]) == ("Gottesdienst", "KAPELLE", "Brüsseler", "extra")
+    assert normalize.lessons([_event()])[0]["state"] == "event"
+
+
 def test_lesson_states():
     regular = raw_lesson("2026-10-06", "1", "Mathematik")
     original = regular["actualLesson"]

@@ -96,6 +96,13 @@ def lessons(raw: Any) -> list[dict[str, Any]]:
         teacher = _teacher((actual or {}).get("teachers"))
         orig_teacher = _teacher((original or {}).get("teachers"))
         room = _s(((actual or {}).get("room") or {}).get("name"))
+        event = item.get("event") if isinstance(item.get("event"), dict) else None
+        if event is not None and actual is None:
+            # Termin statt Unterricht (z. B. Gottesdienst): Text, Lehrkräfte und Raum stehen im Event
+            subject = _s(event.get("text"))
+            teacher = _teacher(event.get("teachers"))
+            rooms = event.get("rooms") if isinstance(event.get("rooms"), list) else []
+            room = _s((rooms[0] or {}).get("name")) if rooms and isinstance(rooms[0], dict) else ""
         orig_room = _s(((original or {}).get("room") or {}).get("name"))
 
         subject_changed = bool(original is not None and orig_subject and orig_subject != subject)
@@ -110,6 +117,8 @@ def lessons(raw: Any) -> list[dict[str, Any]]:
         elif _is_eva(room, item.get("comment"), (actual or {}).get("comment")):
             # Vor Raum- und Vertretungsprüfung: sonst wirkt der Raum "EVA" wie ein Raumwechsel
             state = "eva"
+        elif event is not None and actual is None:
+            state = "extra" if item.get("isNew") else "event"
         elif subject_changed or teacher_changed:
             state = "substitution"
         elif room_changed:

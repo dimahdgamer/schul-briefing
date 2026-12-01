@@ -33,7 +33,7 @@ MAX_SINGLE_PUSHES = 4
 DISABLED_STATUS = {403, 404}  # "Modul nicht gebucht / für diese Rolle nicht freigegeben"
 # Erhöhen, wenn sich die IDs normalisierter Einträge ändern. Der erste Abruf danach
 # legt nur einen neuen Ausgangsstand an, statt alles als Änderung zu melden.
-SNAPSHOT_VERSION = 3  # 3: Zustand "eva" im Stundenplan, Hausaufgaben mit EVA-Markierung
+SNAPSHOT_VERSION = 4  # 4: Termine (event) mit Text, Lehrkraft und Raum; 3: Zustand "eva", EVA-Hausaufgaben
 LOGIN_BACKOFF_SECONDS = 6 * 3600
 ABSENCES_REFRESH = 3600  # Fehlzeiten höchstens stündlich abrufen
 ABSENCES_RETRY = 24 * 3600  # nach einem Fehler (z. B. nicht freigegeben) nur einmal am Tag wieder probieren
