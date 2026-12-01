@@ -276,8 +276,9 @@ class Bus:
         tail = f" Umstieg klappt ({changes})." if changes else ""
         late = [(leg, info) for leg, info in zip(legs, infos) if info["delay"] >= LATE_FROM_MINUTES]
         if late:
-            leg, info = late[0]
-            return {**base, "state": "late",
+            leg, info = max(late, key=lambda pair: pair[1]["delay"])
+            return {**base, "state": "late", "line": leg["line"], "planned": leg["dep"], "actual": info["actual"],
+                    "delay": info["delay"],
                     "text": f"{leg['line']} um {leg['dep']} hat {info['delay']} Min Verspätung (kommt {info['actual']})."
                             + tail}
         return {**base, "state": "ontime", "text": f"{legs[0]['line']} um {legs[0]['dep']} ist pünktlich." + tail}

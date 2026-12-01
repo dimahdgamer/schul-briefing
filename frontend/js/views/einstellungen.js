@@ -128,7 +128,9 @@ function busSection(s, bell) {
         <div class="field"><div><div class="field-label">Abfahrt vor Schulbeginn</div><div class="field-help">Nur bei „vor der 1. Stunde“</div></div>
           <select class="input" data-setting="bus_offset" aria-label="Minuten vor Schulbeginn">${options([20, 30, 40, 50, 60, 75, 90], s.bus_offset, (v) => `${v} Min.`)}</select></div>
       </div>
-      <div class="field"><div><div class="field-label">Meldung vor der Abfahrt</div></div>
+      <div class="field"><div><div class="field-label">Überwachen ab</div><div class="field-help">Ab dann prüft die App alle 2 Minuten. Verspätung, Ausfall oder verpasster Anschluss kommen sofort.</div></div>
+        <select class="input" data-setting="bus_watch" aria-label="Überwachen ab Minuten vor der Abfahrt">${options([30, 45, 60, 90, 120, 180], s.bus_watch, (v) => `${v} Min. vorher`)}</select></div>
+      <div class="field"><div><div class="field-label">„Pünktlich“ melden</div><div class="field-help">Nur bei Meldung „immer“</div></div>
         <select class="input" data-setting="bus_lead" aria-label="Minuten vor der Abfahrt">${options([5, 10, 15, 20, 30, 45, 60], s.bus_lead, (v) => `${v} Min. vorher`)}</select></div>
       <div class="field"><div class="field-label">Meldung</div>
         <select class="input" data-setting="bus_push" aria-label="Wann melden">

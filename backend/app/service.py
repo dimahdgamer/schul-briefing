@@ -52,6 +52,9 @@ class SendRefused(SchulmanagerError):
         super().__init__(message, 0, kind)
 
 
+LATE_STEP_MINUTES = 3  # erneute Meldung erst, wenn die Verspätung um so viele Minuten gewachsen ist
+
+
 class AppService:
     """Alles für ein Konto: Datenbank, Abruf, Push und Aufbereitung für die Ansichten.
 
@@ -591,17 +594,70 @@ class AppService:
         problem = status["state"] in ("late", "cancelled", "missed")
         if not force and (mode == "off" or (mode == "problems" and not problem)):
             return {**status, "sent": False}
-        if status["state"] == "error":
-            title = "Bus: Auskunft nicht erreichbar"
-        elif status["state"] == "unknown":
-            title = "Bus: keine passende Abfahrt"
-        else:
+        return {**status, "sent": True, "delivered": await self._push_bus(status)}
+
+    async def _push_bus(self, status: dict[str, Any], title: str = "") -> int:
+        if not title:
             title = {"ontime": "Bus pünktlich", "late": "Bus verspätet", "cancelled": "Bus fällt aus",
-                     "missed": "Bus: Anschluss verpasst"}[status["state"]]
+                     "missed": "Bus: Anschluss verpasst", "error": "Bus: Auskunft nicht erreichbar",
+                     "unknown": "Bus: keine passende Abfahrt"}.get(status["state"], "Bus")
         body = status["text"]
         self.db.add_event("bus", status["state"], title, body, "/", status.get("date"))
-        delivered = await self.pusher.send(title, body, "/", tag="bus")
-        return {**status, "sent": True, "delivered": delivered}
+        return await self.pusher.send(title, body, "/", tag="bus")
+
+    def bus_watch_window(self, day: date) -> tuple[datetime, datetime, datetime] | None:
+        """(Beginn der Überwachung, erste Abfahrt, letzte Abfahrt der Verbindung) oder None."""
+        plan = self.bus_plan(day)
+        if not plan or "at" not in plan:
+            return None
+        first = plan["at"]
+        last = first
+        if plan.get("legs"):
+            hh, mm = map(int, plan["legs"][-1]["dep"].split(":"))
+            last = max(first, datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.cfg.tz))
+        return first - timedelta(minutes=self.db.settings()["bus_watch"]), first, last
+
+    async def watch_bus(self, now: datetime) -> dict[str, Any] | None:
+        """Bus überwachen (der Scheduler ruft das jede Minute). Verspätung, Ausfall oder verpasster Anschluss
+        kommen sofort als Meldung, danach nur bei einer Änderung: anderer Zustand, andere Linie oder
+        mindestens 3 Minuten mehr Verspätung. Wird es wieder pünktlich, kommt auch das. Bei "always" kommt
+        zusätzlich zur Vorlaufzeit einmal "pünktlich"."""
+        settings = self.db.settings()
+        if not settings["bus_enabled"] or settings["bus_push"] == "off":
+            return None
+        day = now.date()
+        window = self.bus_watch_window(day)
+        if window is None:
+            return None
+        start, first, last = window
+        if not start <= now <= last:
+            return None
+        lead_due = settings["bus_push"] == "always" and self.db.get("sent_bus") != day.isoformat() \
+            and first - timedelta(minutes=settings["bus_lead"]) <= now <= first
+        if now.minute % 2 and not lead_due:
+            return None  # alle 2 Minuten reicht, das schont die Auskunft
+        status = await self.bus_status(day)
+        state = status.get("state")
+        if state in ("error", "unknown", "none", "unset", None):
+            return None
+        iso = day.isoformat()
+        previous = self.db.get("bus_alert") or {}
+        if previous.get("date") != iso:
+            previous = {}
+        problem = state in ("late", "cancelled", "missed")
+        delay = int(status.get("delay") or 0)
+        sent = None
+        if problem and (not previous or previous.get("state") != state or previous.get("line") != status.get("line")
+                        or (state == "late" and delay >= int(previous.get("delay") or 0) + LATE_STEP_MINUTES)):
+            sent = await self._push_bus(status)
+        elif not problem and previous.get("state") in ("late", "cancelled", "missed"):
+            sent = await self._push_bus(status, "Bus wieder pünktlich")
+        elif lead_due and not problem:
+            self.db.set("sent_bus", iso)
+            sent = await self._push_bus(status)
+        if sent is not None:
+            self.db.set("bus_alert", {"date": iso, "state": state, "line": status.get("line"), "delay": delay})
+        return {**status, "sent": sent is not None}
 
     async def send_exam_reminders(self) -> int:
         settings = self.db.settings()

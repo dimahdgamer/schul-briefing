@@ -96,17 +96,12 @@ class Scheduler:
         now_min = now.hour * 60 + now.minute
         school_day = cal.is_school_day(today)
 
-        # Bus-Check: kurz vor der Abfahrt, enges Fenster (eine späte Meldung nach Abfahrt nützt nichts)
-        if settings["bus_enabled"] and settings["bus_push"] != "off" and school_day \
-                and db.get("sent_bus") != today_iso and not app.briefing_skipped(today):
-            plan = app.bus_plan(today)
-            departure = plan.get("at") if plan else None
-            if departure is not None:
-                depart_min = departure.hour * 60 + departure.minute
-                start_min = depart_min - settings["bus_lead"]
-                if start_min <= now_min <= min(start_min + 10, depart_min):
-                    db.set("sent_bus", today_iso)
-                    await app.send_bus_alert(today)
+        # Bus-Check: Überwachung vor der Abfahrt, Probleme kommen sofort (siehe AppService.watch_bus)
+        if settings["bus_enabled"] and settings["bus_push"] != "off" and school_day and not app.briefing_skipped(today):
+            try:
+                await app.watch_bus(now)
+            except Exception:  # noqa: BLE001 - der Bus darf den Rest des Ticks nie aufhalten
+                log.exception("Bus-Überwachung fehlgeschlagen")
 
         # Morgen-Briefing (nur an Schultagen, nicht wenn man komplett beurlaubt ist)
         briefing_at = app.briefing_time_for(today)["time"]

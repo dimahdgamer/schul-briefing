@@ -898,3 +898,80 @@ def test_bus_journey_by_first_hour(client, monkeypatch):
     monkeypatch.setattr(main.owner, "day", lambda _day: {"start": "07:55", "first_lesson": {"hour": "1"}})
     status = http.get("/api/bus").json()
     assert status["state"] == "ontime" and "Anschlüsse" in status["text"]
+
+
+def test_bus_watch_alerts_at_once_and_only_on_change(client, monkeypatch):
+    from datetime import datetime, timedelta
+
+    _, main = client
+    service = main.owner
+    service.db.update_settings({"bus_enabled": True, "bus_push": "problems", "bus_watch": 90, "bus_lead": 20})
+    day = service.today()
+    tz = service.cfg.tz
+    first = datetime(day.year, day.month, day.day, 7, 10, tzinfo=tz)
+    monkeypatch.setattr(service, "bus_watch_window", lambda _day: (first - timedelta(minutes=90), first, first))
+    current = {"state": "ontime", "line": "751", "delay": 0, "text": "pünktlich"}
+
+    async def fake_status(_day=None):
+        return {"enabled": True, "date": day.isoformat(), **current}
+
+    sent = []
+
+    async def fake_send(title, body, url, tag=None):
+        sent.append(title)
+        return 1
+
+    monkeypatch.setattr(service, "bus_status", fake_status)
+    monkeypatch.setattr(service.pusher, "send", fake_send)
+    at = lambda hhmm: datetime(day.year, day.month, day.day, *map(int, hhmm.split(":")), tzinfo=tz)  # noqa: E731
+
+    assert asyncio.run(service.watch_bus(at("05:30"))) is None  # vor dem Fenster
+    asyncio.run(service.watch_bus(at("05:40")))
+    assert sent == []  # pünktlich, Modus "problems": nichts
+    current.update(state="late", delay=4, text="4 Min")
+    asyncio.run(service.watch_bus(at("05:41")))
+    assert sent == []  # ungerade Minute: keine Abfrage
+    asyncio.run(service.watch_bus(at("05:42")))
+    assert sent == ["Bus verspätet"]  # sofort
+    current.update(delay=5)
+    asyncio.run(service.watch_bus(at("05:44")))
+    assert sent == ["Bus verspätet"]  # nur 1 Minute mehr: keine neue Meldung
+    current.update(delay=8)
+    asyncio.run(service.watch_bus(at("05:46")))
+    assert sent == ["Bus verspätet"] * 2
+    current.update(state="missed", text="Anschluss weg")
+    asyncio.run(service.watch_bus(at("05:48")))
+    assert sent[-1] == "Bus: Anschluss verpasst"
+    current.update(state="ontime", delay=0, text="pünktlich")
+    asyncio.run(service.watch_bus(at("05:50")))
+    assert sent[-1] == "Bus wieder pünktlich"
+    asyncio.run(service.watch_bus(at("05:52")))
+    assert len(sent) == 4
+    assert asyncio.run(service.watch_bus(at("07:12"))) is None  # nach der Abfahrt
+
+
+def test_bus_watch_always_sends_on_time_once_at_lead(client, monkeypatch):
+    from datetime import datetime, timedelta
+
+    _, main = client
+    service = main.owner
+    service.db.update_settings({"bus_enabled": True, "bus_push": "always", "bus_lead": 20})
+    day = service.today()
+    tz = service.cfg.tz
+    first = datetime(day.year, day.month, day.day, 7, 10, tzinfo=tz)
+    monkeypatch.setattr(service, "bus_watch_window", lambda _day: (first - timedelta(minutes=90), first, first))
+
+    async def fake_status(_day=None):
+        return {"enabled": True, "date": day.isoformat(), "state": "ontime", "line": "7", "delay": 0, "text": "ok"}
+
+    sent = []
+
+    async def fake_send(title, body, url, tag=None):
+        sent.append(title)
+        return 1
+
+    monkeypatch.setattr(service, "bus_status", fake_status)
+    monkeypatch.setattr(service.pusher, "send", fake_send)
+    for minute in (40, 49, 50, 51, 55):
+        asyncio.run(service.watch_bus(datetime(day.year, day.month, day.day, 6, minute, tzinfo=tz)))
+    assert sent == ["Bus pünktlich"]

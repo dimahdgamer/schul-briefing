@@ -97,7 +97,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "bus_time": "07:10",
     "bus_offset": 40,
     "bus_by_hour": {},
-    "bus_lead": 20,  # so viele Minuten vor der Abfahrt kommt die Meldung
+    "bus_lead": 20,  # so viele Minuten vor der Abfahrt kommt die Meldung "pünktlich" (nur bei bus_push "always")
+    "bus_watch": 90,  # so viele Minuten vor der Abfahrt beginnt die Überwachung, Probleme kommen sofort
     "bus_push": "problems",  # "problems": nur bei Verspätung oder Ausfall, "always": immer, "off": keine Meldung
     "poll_interval": 15,
     "poll_start": "06:00",
@@ -111,6 +112,7 @@ SETTING_LIMITS = {
     "weekend_poll_interval": (30, 240),
     "bus_offset": (5, 180),
     "bus_lead": (0, 120),
+    "bus_watch": (15, 180),
 }
 
 
