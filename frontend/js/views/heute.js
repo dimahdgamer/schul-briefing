@@ -227,7 +227,7 @@ function leaveNotice(day) {
   }).join("");
 }
 
-const BUS_TONE = { ontime: "green", late: "yellow", cancelled: "red", unknown: "blue", error: "blue" };
+const BUS_TONE = { ontime: "green", late: "yellow", cancelled: "red", missed: "red", unknown: "blue", error: "blue", unset: "blue" };
 
 // Bus-Kachel: lädt getrennt von der Übersicht, damit eine langsame Auskunft die Seite nicht aufhält
 async function updateBus(main) {
@@ -240,7 +240,7 @@ async function updateBus(main) {
       return;
     }
     const tone = BUS_TONE[bus.state] || "blue";
-    const head = bus.state === "ontime" ? "Bus pünktlich" : bus.state === "late" ? "Bus verspätet" : bus.state === "cancelled" ? "Bus fällt aus" : "Bus";
+    const head = bus.state === "ontime" ? "Bus pünktlich" : bus.state === "late" ? "Bus verspätet" : bus.state === "cancelled" ? "Bus fällt aus" : bus.state === "missed" ? "Anschluss verpasst" : "Bus";
     slot.innerHTML = `<div class="notice ${tone}" style="margin-bottom:12px">${icon("map-pin")}<p><strong>${esc(head)}</strong> · ${esc(bus.text)}${bus.stop ? ` <span class="faint">(${esc(bus.stop)})</span>` : ""}</p></div>`;
   } catch {
     slot.innerHTML = "";

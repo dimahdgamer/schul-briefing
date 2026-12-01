@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -204,3 +204,125 @@ class Bus:
         except BusError as exc:
             return {"state": "error", "text": str(exc)}
         return describe(pick_departure(departures, target, line, self.tz, direction), self.tz)
+
+    # ── Verbindungen mit Umstieg ─────────────────────────────────────
+
+    async def journeys(self, origin: str, destination: str, arrive_by: datetime) -> list[dict[str, Any]]:
+        """Verbindungen von `origin` nach `destination`, die bis `arrive_by` ankommen (EFA-Fahrtenplanung)."""
+        if self.demo:
+            first = arrive_by - timedelta(minutes=40)
+            return [_demo_journey(first + timedelta(minutes=m)) for m in (0, 15)]
+        arrive_by = arrive_by.astimezone(self.tz)
+        found: list[Any] = []
+        # Eine Anfrage liefert nur wenige Verbindungen: eine zweite mit 30 Minuten früherer Ankunft gibt mehr Auswahl
+        for latest in (arrive_by, arrive_by - timedelta(minutes=30)):
+            data = await self._get("/XML_TRIP_REQUEST2", {
+                "outputFormat": "rapidJSON", "type_origin": "any", "name_origin": origin,
+                "type_destination": "any", "name_destination": destination,
+                "itdDate": latest.strftime("%Y%m%d"), "itdTime": latest.strftime("%H%M"),
+                "itdTripDateTimeDepArr": "arr", "calcNumberOfTrips": 6, "useRealtime": 1, "language": "de",
+            })
+            found += (data.get("journeys") if isinstance(data, dict) else None) or []
+        out = []
+        for journey in found:
+            if not isinstance(journey, dict):
+                continue
+            legs = [leg for leg in (_efa_leg(l, self.tz) for l in journey.get("legs") or [] if isinstance(l, dict)) if leg]
+            if not legs or legs[-1]["arr_at"] > arrive_by:
+                continue
+            for leg in legs:
+                leg.pop("arr_at")
+            out.append({"time": legs[0]["dep"], "arrival": legs[-1]["arr"], "changes": len(legs) - 1, "legs": legs})
+        unique = {tuple((l["line"], l["dep"]) for l in j["legs"]): j for j in out}
+        return sorted(unique.values(), key=lambda j: (j["time"], j["arrival"]))
+
+    async def journey_status(self, legs: list[dict[str, Any]], day: date) -> dict[str, Any]:
+        """Status einer gespeicherten Verbindung: jede Fahrt einzeln prüfen, dazu jeden Umstieg."""
+        if self.demo:
+            return {"state": "ontime", "line": legs[0]["line"], "planned": legs[0]["dep"], "actual": legs[0]["dep"],
+                    "delay": 0, "direction": legs[0]["direction"], "platform": "",
+                    "text": f"{legs[0]['line']} um {legs[0]['dep']} ist pünktlich, alle Anschlüsse klappen."}
+        infos = []
+        for leg in legs:
+            planned = _at(day, leg["dep"], self.tz)
+            try:
+                departures = await self.departures(leg["from_id"], planned)
+            except BusError as exc:
+                return {"state": "error", "text": str(exc)}
+            dep = pick_departure(departures, planned, leg["line"], self.tz, leg.get("direction", "")) \
+                or pick_departure(departures, planned, leg["line"], self.tz)
+            infos.append(describe(dep, self.tz))
+        first = infos[0]
+        base = {key: first.get(key, "") for key in ("line", "direction", "planned", "actual", "platform")}
+        base["delay"] = first.get("delay", 0)
+        for leg, info in zip(legs, infos):
+            if info["state"] == "cancelled":
+                return {**base, "state": "cancelled", "text": f"{leg['line']} um {leg['dep']} ab {leg['from_name']} fällt aus."}
+        for leg, info in zip(legs, infos):
+            if info["state"] == "unknown":
+                return {**base, "state": "unknown",
+                        "text": f"Keine Daten zu {leg['line']} um {leg['dep']} ab {leg['from_name']}."}
+        # Umstiege: kommt die Fahrt vorher (mit ihrer Verspätung) an, bevor die nächste (mit ihrer) abfährt?
+        for i in range(len(legs) - 1):
+            arrival = _at(day, legs[i]["arr"], self.tz) + timedelta(minutes=infos[i]["delay"])
+            departure = _at(day, legs[i + 1]["dep"], self.tz) + timedelta(minutes=infos[i + 1]["delay"])
+            if arrival > departure:
+                nxt = legs[i + 1]
+                return {**base, "state": "missed",
+                        "text": f"Anschluss in {nxt['from_name']} wird verpasst: {legs[i]['line']} kommt um "
+                                f"{arrival.strftime('%H:%M')} an, {nxt['line']} fährt um {departure.strftime('%H:%M')}."}
+        changes = ", ".join(f"in {legs[i + 1]['from_name']} {legs[i + 1]['line']} um {legs[i + 1]['dep']}"
+                            for i in range(len(legs) - 1))
+        tail = f" Umstieg klappt ({changes})." if changes else ""
+        late = [(leg, info) for leg, info in zip(legs, infos) if info["delay"] >= LATE_FROM_MINUTES]
+        if late:
+            leg, info = late[0]
+            return {**base, "state": "late",
+                    "text": f"{leg['line']} um {leg['dep']} hat {info['delay']} Min Verspätung (kommt {info['actual']})."
+                            + tail}
+        return {**base, "state": "ontime", "text": f"{legs[0]['line']} um {legs[0]['dep']} ist pünktlich." + tail}
+
+
+def _at(day: date, hhmm: str, tz: ZoneInfo) -> datetime:
+    hour, minute = map(int, hhmm.split(":"))
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=tz)
+
+
+def _stop_id(point: dict[str, Any]) -> str:
+    """Haltestellen-ID eines Halts in einer Verbindung (der Steig gehört zu seiner Haltestelle)."""
+    parent = point.get("parent") or {}
+    if parent.get("type") == "stop" and parent.get("id"):
+        return str(parent["id"])
+    return ":".join(str(point.get("id") or "").split(":")[:3])
+
+
+def _efa_leg(leg: dict[str, Any], tz: ZoneInfo) -> dict[str, Any] | None:
+    """Eine Fahrt einer EFA-Verbindung. Fußwege (ohne Linie) fallen weg."""
+    transport = leg.get("transportation") or {}
+    line = str(transport.get("disassembledName") or transport.get("number") or "").strip()
+    origin, destination = leg.get("origin") or {}, leg.get("destination") or {}
+    dep = _parse(origin.get("departureTimePlanned"), tz)
+    arr = _parse(destination.get("arrivalTimePlanned"), tz)
+    if not line or dep is None or arr is None or (transport.get("product") or {}).get("class") in (97, 98, 99, 100):
+        return None
+    return {
+        "line": line,
+        "direction": str((transport.get("destination") or {}).get("name") or ""),
+        "from_id": _stop_id(origin),
+        "from_name": str(origin.get("name") or ""),
+        "dep": dep.strftime("%H:%M"),
+        "to_name": str(destination.get("name") or ""),
+        "arr": arr.strftime("%H:%M"),
+        "arr_at": arr,
+    }
+
+
+def _demo_journey(start: datetime) -> dict[str, Any]:
+    change = start + timedelta(minutes=12)
+    legs = [
+        {"line": "7", "direction": "Umsteigepunkt", "from_id": "demo-1", "from_name": "Demo Schulzentrum",
+         "dep": start.strftime("%H:%M"), "to_name": "Demo Umstieg", "arr": (change - timedelta(minutes=4)).strftime("%H:%M")},
+        {"line": "SB 15", "direction": "Schule", "from_id": "demo-2", "from_name": "Demo Umstieg",
+         "dep": change.strftime("%H:%M"), "to_name": "Demo Ziel", "arr": (change + timedelta(minutes=15)).strftime("%H:%M")},
+    ]
+    return {"time": legs[0]["dep"], "arrival": legs[-1]["arr"], "changes": 1, "legs": legs}

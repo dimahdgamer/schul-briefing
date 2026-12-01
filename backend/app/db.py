@@ -86,10 +86,13 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "written_subjects": [],
     # Bus-Check: Haltestelle, Linie und Abfahrt. "fixed": bus_time, "auto": bus_offset Minuten vor der ersten Stunde,
     # "by_hour": eigene Verbindung je erster Stunde aus bus_by_hour {"3": {stop_id, stop_name, line, time, direction}}.
+    # Mit Ziel (bus_dest_id) ist es eine Verbindung mit Umstiegen: zusätzlich "legs" (eine Fahrt je Eintrag).
     "bus_enabled": False,
     "bus_stop_id": "",
     "bus_stop_name": "",
     "bus_line": "",
+    "bus_dest_id": "",
+    "bus_dest_name": "",
     "bus_mode": "fixed",
     "bus_time": "07:10",
     "bus_offset": 40,
@@ -132,7 +135,24 @@ def _bus_by_hour(current: dict[str, Any], patch: Any) -> dict[str, Any]:
             "direction": " ".join(str(entry.get("direction") or "").split())[:80],
             "time": _validate_time(str(entry.get("time") or "")),
         }
+        legs = entry.get("legs")
+        if legs:
+            if not isinstance(legs, list) or len(legs) > 6:
+                raise ValueError("Die Verbindung hat zu viele Fahrten")
+            merged[hour]["legs"] = [_bus_leg(leg) for leg in legs]
+            merged[hour]["dest_name"] = " ".join(str(entry.get("dest_name") or "").split())[:80]
     return merged
+
+
+def _bus_leg(leg: Any) -> dict[str, str]:
+    if not isinstance(leg, dict) or not str(leg.get("line") or "").strip() or not str(leg.get("from_id") or "").strip():
+        raise ValueError("Eine Fahrt der Verbindung ist unvollständig")
+    text = lambda key, size: " ".join(str(leg.get(key) or "").split())[:size]  # noqa: E731
+    return {
+        "line": text("line", 40), "direction": text("direction", 80), "from_id": text("from_id", 80),
+        "from_name": text("from_name", 80), "to_name": text("to_name", 80),
+        "dep": _validate_time(str(leg.get("dep") or "")), "arr": _validate_time(str(leg.get("arr") or "")),
+    }
 
 
 def now_iso() -> str:
@@ -209,7 +229,7 @@ class Database:
                 if value not in ("auto", "fixed"):
                     raise ValueError("briefing_mode muss auto oder fixed sein")
                 current[key] = value
-            elif key in ("bus_stop_id", "bus_stop_name", "bus_line"):
+            elif key in ("bus_stop_id", "bus_stop_name", "bus_line", "bus_dest_id", "bus_dest_name"):
                 current[key] = " ".join(str(value or "").split())[:80]
             elif key == "bus_mode":
                 if value not in ("fixed", "auto", "by_hour"):

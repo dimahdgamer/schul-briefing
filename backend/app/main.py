@@ -342,12 +342,12 @@ async def bus_stops(q: str = "") -> dict[str, Any]:
 
 
 @app.get("/api/bus/choices", dependencies=[Depends(require_auth)])
-async def bus_choices(stop: str = "", hour: str = "") -> dict[str, Any]:
-    """Abfahrten vor Beginn einer Stunde, zum Auswählen der Verbindung je erster Stunde."""
+async def bus_choices(stop: str = "", hour: str = "", dest: str = "") -> dict[str, Any]:
+    """Abfahrten (mit `dest`: Verbindungen) vor Beginn einer Stunde, zum Auswählen je erster Stunde."""
     if not stop.strip():
         raise HTTPException(status_code=400, detail="Bitte zuerst eine Haltestelle wählen.")
     try:
-        return await service.bus_choices(stop.strip(), hour.strip())
+        return await service.bus_choices(stop.strip(), hour.strip(), dest.strip())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except bus.BusError as exc:

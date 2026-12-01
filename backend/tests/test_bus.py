@@ -112,3 +112,75 @@ def test_direction_picks_the_right_way():
     deps[1]["direction"] = "D-Angermund S"
     assert bus.pick_departure(deps, at("07:11"), "751", TZ)["direction"] == "D-Angermund S"
     assert bus.pick_departure(deps, at("07:11"), "751", TZ, "Ratingen Ost S")["plannedWhen"].startswith("2026-10-06T05:08")
+
+
+LEGS = [
+    {"line": "751", "direction": "D-Angermund S", "from_id": "de:05158:19259", "from_name": "Am Schließkothen",
+     "dep": "08:33", "to_name": "D-Am Fettpott", "arr": "08:38"},
+    {"line": "728", "direction": "D-Klemensplatz", "from_id": "de:05111:19535", "from_name": "D-Am Fettpott",
+     "dep": "08:43", "to_name": "D-Klemensplatz", "arr": "08:55"},
+]
+
+
+def journey_client(delays, cancelled=()):
+    """Bus mit festen Abfahrten: je Haltestelle die Fahrt aus LEGS mit der angegebenen Verspätung (Minuten)."""
+    import asyncio  # noqa: F401
+
+    client = bus.Bus("http://127.0.0.1:9", TZ)
+    by_stop = {}
+    for leg, delay in zip(LEGS, delays):
+        h, m = map(int, leg["dep"].split(":"))
+        planned = datetime(2026, 10, 6, h, m, tzinfo=TZ)
+        actual = planned.replace(minute=m) + __import__("datetime").timedelta(minutes=delay)
+        by_stop[leg["from_id"]] = [{"line": {"name": leg["line"]}, "plannedWhen": planned.isoformat(),
+                                    "when": actual.isoformat(), "delay": None, "direction": leg["direction"],
+                                    "platform": "", "cancelled": leg["line"] in cancelled}]
+
+    async def fake(stop_id, _target):
+        return by_stop[stop_id]
+
+    client.departures = fake
+    return client
+
+
+def run_journey(client):
+    import asyncio
+    from datetime import date
+
+    return asyncio.run(client.journey_status(LEGS, date(2026, 10, 6)))
+
+
+def test_journey_on_time_with_change():
+    result = run_journey(journey_client([0, 0]))
+    assert result["state"] == "ontime" and "Umstieg klappt" in result["text"] and "D-Am Fettpott" in result["text"]
+
+
+def test_journey_small_delay_keeps_connection():
+    result = run_journey(journey_client([4, 0]))
+    assert result["state"] == "late" and "Umstieg klappt" in result["text"]
+
+
+def test_journey_missed_connection():
+    result = run_journey(journey_client([6, 0]))
+    assert result["state"] == "missed" and "08:44" in result["text"] and "08:43" in result["text"]
+
+
+def test_journey_connection_waits_if_second_bus_is_late_too():
+    assert run_journey(journey_client([6, 3]))["state"] == "late"
+
+
+def test_journey_cancelled_second_bus():
+    result = run_journey(journey_client([0, 0], cancelled=("728",)))
+    assert result["state"] == "cancelled" and "728" in result["text"]
+
+
+def test_efa_leg_conversion_skips_footpaths():
+    leg = {"transportation": {"disassembledName": "728", "destination": {"name": "D-Klemensplatz"},
+                              "product": {"class": 5}},
+           "origin": {"id": "de:05111:19535:1:1", "name": "D-Am Fettpott", "departureTimePlanned": "2026-10-06T06:43:00Z",
+                      "parent": {"id": "de:05111:19535", "type": "stop"}},
+           "destination": {"name": "D-Klemensplatz", "arrivalTimePlanned": "2026-10-06T06:55:00Z"}}
+    converted = bus._efa_leg(leg, TZ)
+    assert (converted["from_id"], converted["dep"], converted["arr"]) == ("de:05111:19535", "08:43", "08:55")
+    walk = {**leg, "transportation": {"product": {"class": 100}}}
+    assert bus._efa_leg(walk, TZ) is None

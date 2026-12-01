@@ -533,18 +533,23 @@ class AppService:
                     "text": f"Für Beginn zur {hour}. Stunde ist keine Verbindung gewählt."}
         hh, mm = map(int, entry["time"].split(":"))
         return {"stop_id": entry["stop_id"], "stop_name": entry["stop_name"], "line": entry["line"], "hour": hour,
-                "direction": entry.get("direction", ""),
+                "direction": entry.get("direction", ""), "legs": entry.get("legs") or [],
                 "at": datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.cfg.tz)}
 
-    async def bus_choices(self, stop_id: str, hour: str) -> dict[str, Any]:
-        """Abfahrten an einer Haltestelle vor Beginn der Stunde `hour`, am nächsten Schultag."""
+    async def bus_choices(self, stop_id: str, hour: str, dest_id: str = "") -> dict[str, Any]:
+        """Abfahrten an einer Haltestelle vor Beginn der Stunde `hour`, am nächsten Schultag.
+        Mit Ziel: Verbindungen (auch mit Umstieg), die spätestens 5 Minuten vor Stundenbeginn ankommen."""
         if hour not in bell.CLASS_HOURS:
             raise ValueError("Unbekannte Stunde")
         day = self.calendar.next_school_day(self.today(), include_today=True)
         hh, mm = map(int, bell.CLASS_HOURS[hour][0].split(":"))
         lesson = datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.cfg.tz)
-        items = await self.bus.choices(stop_id, lesson - timedelta(minutes=90), lesson - timedelta(minutes=5))
-        return {"date": day.isoformat(), "hour": hour, "start": bell.CLASS_HOURS[hour][0], "items": items}
+        if dest_id:
+            items = await self.bus.journeys(stop_id, dest_id, lesson - timedelta(minutes=5))
+        else:
+            items = await self.bus.choices(stop_id, lesson - timedelta(minutes=90), lesson - timedelta(minutes=5))
+        return {"date": day.isoformat(), "hour": hour, "start": bell.CLASS_HOURS[hour][0], "items": items,
+                "journeys": bool(dest_id)}
 
     def bus_departure(self, day: date) -> datetime | None:
         """Gewünschte Abfahrt am Tag: feste Uhrzeit oder X Minuten vor der ersten Stunde."""
@@ -569,7 +574,10 @@ class AppService:
         if "at" not in plan:
             return {"enabled": True, "date": day.isoformat(), **plan}
         at = plan["at"]
-        status = await self.bus.status(plan["stop_id"], plan["line"], at, plan.get("direction", ""))
+        if plan.get("legs"):
+            status = await self.bus.journey_status(plan["legs"], day)
+        else:
+            status = await self.bus.status(plan["stop_id"], plan["line"], at, plan.get("direction", ""))
         return {"enabled": True, "date": day.isoformat(), "stop": plan["stop_name"],
                 "wanted": at.strftime("%H:%M"), **({"hour": plan["hour"]} if plan.get("hour") else {}), **status}
 
@@ -580,7 +588,7 @@ class AppService:
         if not status.get("enabled") or status.get("state") in (None, "none", "unset"):
             return {**status, "sent": False}
         mode = settings["bus_push"]
-        problem = status["state"] in ("late", "cancelled")
+        problem = status["state"] in ("late", "cancelled", "missed")
         if not force and (mode == "off" or (mode == "problems" and not problem)):
             return {**status, "sent": False}
         if status["state"] == "error":
@@ -588,7 +596,8 @@ class AppService:
         elif status["state"] == "unknown":
             title = "Bus: keine passende Abfahrt"
         else:
-            title = {"ontime": "Bus pünktlich", "late": "Bus verspätet", "cancelled": "Bus fällt aus"}[status["state"]]
+            title = {"ontime": "Bus pünktlich", "late": "Bus verspätet", "cancelled": "Bus fällt aus",
+                     "missed": "Bus: Anschluss verpasst"}[status["state"]]
         body = status["text"]
         self.db.add_event("bus", status["state"], title, body, "/", status.get("date"))
         delivered = await self.pusher.send(title, body, "/", tag="bus")

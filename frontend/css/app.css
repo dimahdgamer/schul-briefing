@@ -2360,3 +2360,12 @@ kbd {
 .card > [data-bus-only]:not([hidden]) {
   border-top: 1px solid var(--border);
 }
+.bus-journey {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.bus-journey .mono {
+  white-space: nowrap;
+}

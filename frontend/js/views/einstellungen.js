@@ -58,9 +58,17 @@ const time = (key, s, label) => `<input type="time" class="input" data-setting="
 
 function busConnectionText(entry) {
   if (!entry) return '<span class="faint">keine Verbindung</span>';
+  if (entry.legs?.length) return busJourneyText(entry.legs, entry.dest_name);
   const line = entry.line ? `${esc(entry.line)} ` : "";
   const direction = entry.direction ? ` → ${esc(entry.direction)}` : "";
   return `<span class="mono">${esc(entry.time)}</span> ${line}ab ${esc(entry.stop_name || "Haltestelle")}${direction}`;
+}
+
+// Verbindung mit Umstiegen: "08:33 751 ab Am Schließkothen · 08:43 728 ab D-Am Fettpott · an 08:55 D-Klemensplatz"
+function busJourneyText(legs, destName) {
+  const last = legs[legs.length - 1];
+  return legs.map((l) => `<span class="mono">${esc(l.dep)}</span> ${esc(l.line)} ab ${esc(l.from_name)}`).join(" · ")
+    + ` · an <span class="mono">${esc(last.arr)}</span> ${esc(destName || last.to_name)}`;
 }
 
 function busHourRows(s, bell) {
@@ -93,6 +101,16 @@ function busSection(s, bell) {
         </div>
         <div id="bus-results" class="btn-row"></div>
       </div>
+      <div class="field stack">
+        <div class="bus-hour-head"><div class="field-label">Ziel: <span id="bus-dest-name">${esc(s.bus_dest_name || "keins")}</span></div>
+          <button type="button" class="btn small ghost" data-action="bus-dest-clear" ${s.bus_dest_id ? "" : "hidden"}>Ziel entfernen</button></div>
+        <div class="field-help">Optional. Mit Ziel wählst du bei „je nach erster Stunde“ ganze Verbindungen, auch mit Umstieg.</div>
+        <div class="copy-field">
+          <input class="input" id="bus-dest-q" placeholder="Ziel suchen, z. B. Klemensplatz" maxlength="60" aria-label="Ziel suchen" />
+          <button class="btn small" data-action="bus-dest-search">Suchen</button>
+        </div>
+        <div id="bus-dest-results" class="btn-row"></div>
+      </div>
       <div class="field"><div class="field-label">Abfahrt</div>
         <select class="input" data-setting="bus_mode" aria-label="Abfahrt bestimmen">
           <option value="by_hour" ${byHour ? "selected" : ""}>je nach erster Stunde</option>
@@ -100,7 +118,7 @@ function busSection(s, bell) {
           <option value="auto" ${s.bus_mode === "auto" ? "selected" : ""}>vor der 1. Stunde</option>
         </select></div>
       <div data-bus-only="by_hour" ${byHour ? "" : "hidden"}>
-        <div class="field"><div class="field-help">Für jede Stunde, mit der dein Tag beginnen kann, eine Abfahrt wählen. Die Liste zeigt die Abfahrten der Haltestelle oben vor Beginn der Stunde. Es gilt die erste Stunde, die wirklich stattfindet.</div></div>
+        <div class="field"><div class="field-help">Für jede Stunde, mit der dein Tag beginnen kann, eine Abfahrt wählen. Die Liste zeigt die Abfahrten der Haltestelle oben vor Beginn der Stunde, mit Ziel die Verbindungen dorthin (auch mit Umstieg). Es gilt die erste Stunde, die wirklich stattfindet.</div></div>
         ${busHourRows(s, bell)}
       </div>
       <div data-bus-only="single" ${byHour ? "hidden" : ""}>
@@ -598,26 +616,45 @@ export async function render(main, params, ctx) {
       toast(error.message, "error");
     }
   });
-  main.querySelector('[data-action="bus-search"]')?.addEventListener("click", async () => {
-    const q = main.querySelector("#bus-q").value;
-    const box = main.querySelector("#bus-results");
-    try {
-      const { items } = await api(`/bus/stops?q=${encodeURIComponent(q)}`);
-      box.innerHTML = items.length
-        ? items.map((i) => `<button class="btn small ghost" data-bus-stop="${esc(i.id)}" data-name="${esc(i.name)}">${esc(i.name)}</button>`).join("")
-        : "<span class=\"field-help\">Nichts gefunden.</span>";
-      box.querySelectorAll("[data-bus-stop]").forEach((b) => b.addEventListener("click", () => {
-        main.querySelector("#bus-stop-name").textContent = b.dataset.name;
-        busStop = { id: b.dataset.busStop, name: b.dataset.name };
-        box.innerHTML = "";
-        save({ bus_stop_id: b.dataset.busStop, bus_stop_name: b.dataset.name });
-      }));
-    } catch (error) {
-      toast(error.message, "error");
-    }
+  // Haltestelle (Start) und Ziel suchen: gleiche Suche, anderes Feld
+  const stopSearch = (action, input, results, label, onPick) => {
+    main.querySelector(`[data-action="${action}"]`)?.addEventListener("click", async () => {
+      const q = main.querySelector(input).value;
+      const box = main.querySelector(results);
+      try {
+        const { items } = await api(`/bus/stops?q=${encodeURIComponent(q)}`);
+        box.innerHTML = items.length
+          ? items.map((i) => `<button class="btn small ghost" data-bus-stop="${esc(i.id)}" data-name="${esc(i.name)}">${esc(i.name)}</button>`).join("")
+          : "<span class=\"field-help\">Nichts gefunden.</span>";
+        box.querySelectorAll("[data-bus-stop]").forEach((b) => b.addEventListener("click", () => {
+          main.querySelector(label).textContent = b.dataset.name;
+          box.innerHTML = "";
+          onPick({ id: b.dataset.busStop, name: b.dataset.name });
+        }));
+      } catch (error) {
+        toast(error.message, "error");
+      }
+    });
+  };
+  stopSearch("bus-search", "#bus-q", "#bus-results", "#bus-stop-name", (stop) => {
+    busStop = stop;
+    save({ bus_stop_id: stop.id, bus_stop_name: stop.name });
+  });
+  const destClear = main.querySelector('[data-action="bus-dest-clear"]');
+  stopSearch("bus-dest-search", "#bus-dest-q", "#bus-dest-results", "#bus-dest-name", (stop) => {
+    busDest = stop;
+    if (destClear) destClear.hidden = false;
+    save({ bus_dest_id: stop.id, bus_dest_name: stop.name });
+  });
+  destClear?.addEventListener("click", () => {
+    busDest = { id: "", name: "" };
+    main.querySelector("#bus-dest-name").textContent = "keins";
+    destClear.hidden = true;
+    save({ bus_dest_id: "", bus_dest_name: "" });
   });
   // Bus-Verbindung je erster Stunde: Abfahrten der gewählten Haltestelle laden und eine antippen
   let busStop = { id: s.bus_stop_id, name: s.bus_stop_name };
+  let busDest = { id: s.bus_dest_id, name: s.bus_dest_name };
   main.querySelector('[data-setting="bus_mode"]')?.addEventListener("change", (event) => {
     const byHour = event.target.value === "by_hour";
     main.querySelector('[data-bus-only="by_hour"]').hidden = !byHour;
@@ -651,16 +688,26 @@ export async function render(main, params, ctx) {
     }
     box.innerHTML = '<span class="field-help">Abfahrten werden geladen …</span>';
     try {
-      const data = await api(`/bus/choices?stop=${encodeURIComponent(busStop.id)}&hour=${encodeURIComponent(hour)}`);
+      const dest = busDest.id ? `&dest=${encodeURIComponent(busDest.id)}` : "";
+      const data = await api(`/bus/choices?stop=${encodeURIComponent(busStop.id)}&hour=${encodeURIComponent(hour)}${dest}`);
       if (!data.items.length) {
-        box.innerHTML = `<span class="field-help">Keine Abfahrten ab ${esc(busStop.name)} vor ${esc(data.start)} gefunden.</span>`;
+        box.innerHTML = `<span class="field-help">${data.journeys ? `Keine Verbindung ab ${esc(busStop.name)} nach ${esc(busDest.name)} vor ${esc(data.start)} gefunden.` : `Keine Abfahrten ab ${esc(busStop.name)} vor ${esc(data.start)} gefunden.`}</span>`;
         return;
       }
-      box.innerHTML = `<span class="field-help" style="flex-basis:100%">Abfahrten ab ${esc(busStop.name)} am ${esc(shortDate(data.date))}:</span>`
-        + data.items.map((item, i) => `<button type="button" class="btn small ghost" data-choice="${i}"><span class="mono">${esc(item.time)}</span>&nbsp;${esc(item.line)} → ${esc(item.direction)}</button>`).join("");
+      const intro = data.journeys
+        ? `Verbindungen ${esc(busStop.name)} → ${esc(busDest.name)} am ${esc(shortDate(data.date))}:`
+        : `Abfahrten ab ${esc(busStop.name)} am ${esc(shortDate(data.date))}:`;
+      box.innerHTML = `<span class="field-help" style="flex-basis:100%">${intro}</span>`
+        + data.items.map((item, i) => data.journeys
+          ? `<button type="button" class="btn small ghost bus-journey" data-choice="${i}"><span class="mono">${esc(item.time)} → ${esc(item.arrival)}</span>&nbsp;${esc(item.legs.map((l) => l.line).join(" › "))}${item.changes ? ` · ${item.changes}× umsteigen in ${esc(item.legs.slice(1).map((l) => l.from_name).join(", "))}` : " · direkt"}</button>`
+          : `<button type="button" class="btn small ghost" data-choice="${i}"><span class="mono">${esc(item.time)}</span>&nbsp;${esc(item.line)} → ${esc(item.direction)}</button>`).join("");
       box.querySelectorAll("[data-choice]").forEach((b) => b.addEventListener("click", () => {
         const item = data.items[Number(b.dataset.choice)];
-        saveConnection(hour, { stop_id: busStop.id, stop_name: busStop.name, line: item.line, direction: item.direction, time: item.time });
+        const entry = data.journeys
+          ? { stop_id: busStop.id, stop_name: busStop.name, line: item.legs[0].line, direction: item.legs[0].direction,
+            time: item.time, legs: item.legs, dest_name: busDest.name }
+          : { stop_id: busStop.id, stop_name: busStop.name, line: item.line, direction: item.direction, time: item.time };
+        saveConnection(hour, entry);
       }));
     } catch (error) {
       box.innerHTML = "";

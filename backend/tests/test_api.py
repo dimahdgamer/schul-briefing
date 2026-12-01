@@ -879,3 +879,22 @@ def test_bus_choices(client):
     assert data["start"] == "09:45" and data["items"] and data["items"][0]["line"] == "7"
     assert http.get("/api/bus/choices", params={"stop": "", "hour": "3"}).status_code == 400
     assert http.get("/api/bus/choices", params={"stop": "de:1", "hour": "99"}).status_code == 400
+
+
+def test_bus_journey_by_first_hour(client, monkeypatch):
+    http, main = client
+    http.post("/api/login", json={"password": "geheim"})
+    data = http.get("/api/bus/choices", params={"stop": "demo-1", "dest": "demo-9", "hour": "1"}).json()
+    assert data["journeys"] and data["items"][0]["changes"] == 1
+    journey = data["items"][0]
+    entry = {"stop_id": "demo-1", "stop_name": "Demo Schulzentrum", "line": journey["legs"][0]["line"],
+             "time": journey["time"], "legs": journey["legs"], "dest_name": "Demo Ziel"}
+    saved = http.put("/api/settings", json={"bus_enabled": True, "bus_mode": "by_hour", "bus_dest_id": "demo-9",
+                                            "bus_dest_name": "Demo Ziel", "bus_by_hour": {"1": entry}}).json()
+    assert len(saved["bus_by_hour"]["1"]["legs"]) == 2 and saved["bus_dest_name"] == "Demo Ziel"
+    bad = {**entry, "legs": [{"line": "7"}]}
+    assert http.put("/api/settings", json={"bus_by_hour": {"1": bad}}).status_code in (400, 422)
+
+    monkeypatch.setattr(main.owner, "day", lambda _day: {"start": "07:55", "first_lesson": {"hour": "1"}})
+    status = http.get("/api/bus").json()
+    assert status["state"] == "ontime" and "Anschlüsse" in status["text"]
