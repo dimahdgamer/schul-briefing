@@ -9,7 +9,6 @@ import pytest
 from app import bell, briefing, diff, ical, normalize, own
 from app.db import Database
 from app.holidays import Period, SchoolCalendar
-from app.schulmanager import salted_hash
 
 MONDAY = date(2026, 10, 5)
 
@@ -300,11 +299,6 @@ def test_briefing_late_start(calendar):
     assert push["title"] == "Heute 08:40–09:25 Uhr · 1 Änderung"
     assert "Später los" in push["body"]
     assert "1 ungelesener Brief" in push["body"]
-
-
-def test_pbkdf2_hash_shape():
-    value = salted_hash("geheim", "salz")
-    assert len(value) == 1024 and all(c in "0123456789abcdef" for c in value)
 
 
 def test_ical_feed_is_valid_ascii_structure():

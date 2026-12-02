@@ -1,17 +1,16 @@
 """Client für die (inoffizielle) JSON-API von Schulmanager Online.
 
 Ablauf, rekonstruiert aus dem Web-Client und mehreren Open-Source-Projekten:
-  1. POST /api/get-salt  -> Salt (als JSON-String)
-  2. PBKDF2-SHA512(passwort, salt, 99 999 Iterationen, 512 Byte) als Hex
-  3. POST /api/login     -> { jwt, user } | multipleAccounts | 2FA-Flags
-  4. POST /api/calls     -> gebündelte RPC-Aufrufe, Ergebnisse positionell
+  1. POST /api/login     -> { jwt, user } | multipleAccounts | 2FA-Flags
+     (Passwort im Klartext über TLS. Der frühere Schritt /api/get-salt + PBKDF2 existiert seit
+     Dezember 2026 nicht mehr: der Server antwortet mit 404.)
+  2. POST /api/calls     -> gebündelte RPC-Aufrufe, Ergebnisse positionell
 Das JWT wird über den Antwort-Header `x-new-bearer-token` laufend erneuert.
 """
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
 import time
 from dataclasses import dataclass
@@ -24,8 +23,6 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://login.schulmanager-online.de"
 BUNDLE_VERSION = "3505280ee7"  # Pflichtfeld, wird vom Server nicht geprüft
 USER_AGENT = "SchulBriefing/1.0 (privat, inoffiziell; ein Konto, max. 1 Abruf / 10 Min.)"
-PBKDF2_ITERATIONS = 99_999
-PBKDF2_BYTES = 512
 
 
 class SchulmanagerError(Exception):
@@ -79,12 +76,6 @@ def _token_expired(resp: httpx.Response) -> bool:
         return False
     results = envelope.get("results", []) if isinstance(envelope, dict) else envelope
     return isinstance(results, list) and any(isinstance(r, dict) and str(r.get("status")) == "401" for r in results)
-
-
-def salted_hash(password: str, salt: str) -> str:
-    return hashlib.pbkdf2_hmac(
-        "sha512", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS, PBKDF2_BYTES
-    ).hex()
 
 
 class SchulmanagerClient:
@@ -149,22 +140,11 @@ class SchulmanagerClient:
     # ── Login ────────────────────────────────────────────────────────
 
     async def login(self) -> dict[str, Any]:
-        salt_resp = await self._post(
-            "/api/get-salt", {"emailOrUsername": self.email, "mobileApp": False, "institutionId": None}, auth=False
-        )
-        if salt_resp.status_code >= 400:
-            raise LoginError(f"Salt-Abfrage fehlgeschlagen (HTTP {salt_resp.status_code})", salt_resp.status_code, "auth")
-        salt = salt_resp.json()
-        if isinstance(salt, dict):
-            salt = salt.get("salt", "")
-        password_hash = salted_hash(self.password, salt) if salt else None
-
         resp = await self._post(
             "/api/login",
             {
                 "emailOrUsername": self.email,
                 "password": self.password,
-                "hash": password_hash,
                 "mobileApp": False,
                 "twoFactorCode": None,
                 "userId": None,
