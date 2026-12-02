@@ -31,7 +31,7 @@ from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from . import ical, own
+from . import ical, normalize, own
 from .config import Config
 from .db import DEFAULT_SETTINGS, Database, now_iso
 from .holidays import SchoolCalendar
@@ -147,7 +147,8 @@ class FriendService:
         """Der Kalender-Link der Freunde bleibt, wie er war: Stunden, Klassenarbeiten und Schultermine."""
         events = [e for e in self.db.snapshot("calendar") or [] if not e["is_holiday"]]
         # Während einer Klausur entfallen die übrigen Stunden, wie in der App. Doppelstunden bleiben einzeln.
-        exams = self.db.snapshot("exams") or []  # nur Schulmanager: eigene Einträge bleiben in der App
+        # Nur Schulmanager: eigene Einträge bleiben in der App. Die gewählten schriftlichen Fächer gelten wie dort.
+        exams = normalize.written_only(self.db.snapshot("exams") or [], self.db.settings().get("written_subjects"))
         shown = own.overlay(self.db.snapshot("lessons") or [], exams, [])
         return ical.build(shown, exams, events, self.tz, lessons)
 

@@ -407,3 +407,29 @@ def test_friend_calendar_shows_exams_and_hides_lessons_during_them(setup):
     assert "DTSTART:20261020T060000Z" in text and "DTEND:20261020T073000Z" in text  # 08:00-09:30 Ortszeit (MESZ)
     assert "DESCRIPTION:Analysis" in text
     assert text.count("SUMMARY:Mathematik") == 0 and "SUMMARY:Deutsch" in text
+
+
+def test_calendars_follow_the_written_subjects(setup):
+    owner, guest, main = setup
+    manage = make_friend(owner, guest)
+    friend_token = guest.get(f"/api/friend/{manage}").json()["url"].rsplit("/", 1)[1]
+    owner_token = owner.get("/api/ical").json()["url"].rsplit("/", 1)[1]
+    plan = [{"id": "e1", "subject": "Mathematik", "type": "Klausur", "date": "2099-10-20", "start": "", "end": "",
+             "hour": "", "comment": ""},
+            {"id": "e2", "subject": "Geschichte", "type": "Klausur", "date": "2099-10-21", "start": "", "end": "",
+             "hour": "", "comment": ""}]
+    friends = main.service.friends
+    friend_db = friends._service(friends.entries()[0]).db
+    for db in (main.service.db, friend_db):
+        db.save_snapshot("exams", plan)
+
+    def subjects(token):
+        text = guest.get(f"/cal/{token}").text
+        return [name for name in ("Mathematik", "Geschichte") if f"SUMMARY:Klausur: {name}" in text]
+
+    for token in (owner_token, friend_token):
+        assert subjects(token) == ["Mathematik", "Geschichte"]  # nichts gewählt: alle
+    for db in (main.service.db, friend_db):
+        db.update_settings({"written_subjects": ["Mathematik"]})
+    for token in (owner_token, friend_token):
+        assert subjects(token) == ["Mathematik"]
