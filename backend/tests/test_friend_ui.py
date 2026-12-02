@@ -52,15 +52,9 @@ def ready(setup):
 
 # ── Angebot und Zustimmung ───────────────────────────────────────────
 
-def test_ui_is_off_by_default_and_needs_an_offer_and_consent(setup):
+def test_ui_is_offered_automatically_and_needs_consent(setup):
     owner, guest, main = setup
     manage = make_friend(owner, guest)
-    fid = friend_id(owner)
-    assert guest.get(f"/api/friend/{manage}").json()["ui"] == "off"
-    # Ohne Angebot kann der Freund nicht zustimmen
-    assert guest.post(f"/api/friend/{manage}/ui", json={"action": "activate"}).status_code == 400
-
-    assert offer(owner, fid)["ui"] == "offered"
     page = guest.get(f"/api/friend/{manage}").json()
     assert page["ui"] == "offered" and "code" not in page  # angeboten, noch nicht zugestimmt: kein Code, keine Anmeldung
     assert friend_session(main, "AAAA-BBBB-CCCC-DDDD")[1].status_code == 401
@@ -313,3 +307,18 @@ def test_each_account_has_its_own_briefing_settings(ready):
     assert http.get("/api/settings").json()["briefing_time"] == "05:55"
     assert owner.get("/api/settings").json()["briefing_time"] != "05:55"
     assert http.get("/api/settings").json()["poll_interval"] == 30  # Freunde mit Oberfläche rufen etwas seltener ab
+
+
+def test_existing_friends_are_offered_the_ui_once(setup):
+    owner, guest, main = setup
+    manage = make_friend(owner, guest)
+    fid = friend_id(owner)
+    book = main.owner.friends
+    book._update(fid, ui="off")
+    book.db.set("friends_ui_offered_all", False)
+    book._offer_to_existing()
+    assert book.entry(fid)["ui"] == "offered"
+    # Zieht der Besitzer das Angebot zurück, kommt es nicht erneut
+    assert offer(owner, fid, offered=False)["ui"] == "off"
+    book._offer_to_existing()
+    assert book.entry(fid)["ui"] == "off"

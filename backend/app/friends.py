@@ -7,8 +7,8 @@ der Datenbank des Besitzers, der Schlüssel in einer eigenen Datei daneben. Freu
 über einen Einladungslink ein. Der Besitzer sieht das Passwort nie, nur auf Abruf den Seiten-Link.
 
 Die Oberfläche hat drei Zustände je Freund:
-  off      nur Kalender (so haben alle begonnen, die Kalender-Links ändern sich dadurch nie)
-  offered  der Besitzer bietet die Oberfläche an, der Freund hat noch nicht zugestimmt, es wird nichts Neues abgerufen
+  off      nur Kalender (der Zustand, wenn Freund oder Besitzer die Oberfläche abgeschaltet haben)
+  offered  jeder Freund bekommt die Oberfläche automatisch angeboten (auch alle bisherigen, einmalig), der Freund hat noch nicht zugestimmt, es wird nichts Neues abgerufen
   on       der Freund hat zugestimmt: eigener Zugangscode, eigene App mit Briefing, Push und Einträgen
 """
 
@@ -162,6 +162,17 @@ class Friends:
         self._next_poll: dict[str, float] = {}
         self._manual: dict[str, float] = {}
         self._lock = asyncio.Lock()
+        self._offer_to_existing()
+
+    def _offer_to_existing(self) -> None:
+        """Einmalig: Allen bisherigen Freunden ohne Oberfläche wird sie angeboten. Der Freund muss weiter selbst
+        zustimmen. Wer sie später abschaltet oder wem der Besitzer sie zurückzieht, bekommt sie nicht erneut."""
+        if self.db.get("friends_ui_offered_all"):
+            return
+        entries = self.entries()
+        if any(e.get("ui", "off") == "off" for e in entries):
+            self._save([{**e, "ui": "offered"} if e.get("ui", "off") == "off" else e for e in entries])
+        self.db.set("friends_ui_offered_all", True)
 
     # ── Verzeichnis der Freunde ──────────────────────────────────────
 
@@ -306,7 +317,7 @@ class Friends:
                 "manage_token": secrets.token_urlsafe(24),
                 "creds": self.vault.seal({"email": email.strip(), "password": password}),
                 "needs_login": False,
-                "ui": "off",
+                "ui": "offered",  # jeder neue Freund bekommt die Oberfläche angeboten
             }
             self._save(self.entries() + [entry])
             self.revoke_invite(token)
