@@ -385,3 +385,25 @@ def test_service_worker_ignores_guest_pages():
     sw = (Path(__file__).resolve().parents[2] / "frontend" / "sw.js").read_text(encoding="utf-8")
     for path in ("/cal/", "/einladung/", "/freund/", "/api/invite/", "/api/friend/"):
         assert f'"{path}"' in sw
+
+
+def test_friend_calendar_shows_exams_and_hides_lessons_during_them(setup):
+    owner, guest, main = setup
+    manage = make_friend(owner, guest)
+    page = guest.get(f"/api/friend/{manage}").json()
+    token = page["url"].rsplit("/", 1)[1]
+    friends = main.service.friends
+    db = friends._service(friends.entries()[0]).db
+    day = "2026-10-20"
+    db.save_snapshot("exams", [{"id": "x1", "subject": "Mathematik", "date": day, "start": "08:00", "end": "09:30",
+                                "hour": "1/2", "type": "Klausur", "comment": "Analysis"}])
+    db.save_snapshot("lessons", [
+        {"id": "l1", "subject": "Mathematik", "date": day, "start": "08:00", "end": "08:45", "state": "normal"},
+        {"id": "l2", "subject": "Mathematik", "date": day, "start": "08:45", "end": "09:30", "state": "normal"},
+        {"id": "l3", "subject": "Deutsch", "date": day, "start": "09:50", "end": "10:35", "state": "normal"},
+    ])
+    text = guest.get(f"/cal/{token}").text.replace("\r\n", "\n")
+    assert "SUMMARY:Klausur: Mathematik" in text
+    assert "DTSTART:20261020T060000Z" in text and "DTEND:20261020T073000Z" in text  # 08:00-09:30 Ortszeit (MESZ)
+    assert "DESCRIPTION:Analysis" in text
+    assert text.count("SUMMARY:Mathematik") == 0 and "SUMMARY:Deutsch" in text
