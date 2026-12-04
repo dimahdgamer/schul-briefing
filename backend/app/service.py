@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import bell, briefing, bus, fmt, normalize, own
+from . import bell, briefing, bus, fmt, normalize, own, stats
 from .config import Config
 from .db import Database
 from .friends import Friends
@@ -434,6 +434,43 @@ class AppService:
             })
         return {"monday": monday.isoformat(), "days": days, "source": source, "today": self.today().isoformat(),
                 "has_courses": bool(self.own("courses"))}
+
+    # ── EVA-Statistik ────────────────────────────────────────────────
+
+    EVA_CACHE_SECONDS = 3600
+    EVA_PARALLEL = 3
+    _eva_cache: tuple[date, float, dict[str, Any]] | None = None
+
+    def school_year_start(self, today: date) -> date:
+        """Das Schuljahr beginnt für die Statistik am 1. August."""
+        return date(today.year if today.month >= 8 else today.year - 1, 8, 1)
+
+    async def eva_stats(self) -> dict[str, Any]:
+        """EVA-Zähler über das ganze Schuljahr. Der Teil vor dem Snapshot-Fenster kommt live (in Monatsblöcken)."""
+        today = self.today()
+        cached = self._eva_cache
+        if cached and cached[0] == today and time.monotonic() - cached[1] < self.EVA_CACHE_SECONDS:
+            return cached[2]
+        window_start, _ = self.sync.lesson_window(today)
+        first = self.school_year_start(today)
+        blocks: list[tuple[date, date]] = []
+        cursor = first
+        while cursor < window_start:
+            last = min(window_start - timedelta(days=1), (cursor.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1))
+            blocks.append((cursor, last))
+            cursor = last + timedelta(days=1)
+        limit = asyncio.Semaphore(self.EVA_PARALLEL)
+
+        async def load(start: date, end: date) -> list[dict[str, Any]]:
+            async with limit:
+                return await self.sync.lessons_for(start, end)
+
+        loaded = await asyncio.gather(*(load(s, e) for s, e in blocks))
+        lessons = [l for part in loaded for l in part] + [l for l in self.snap("lessons") if l["date"] >= first.isoformat()]
+        result = stats.eva_stats(lessons, today)
+        result["since"] = first.isoformat()
+        self._eva_cache = (today, time.monotonic(), result)
+        return result
 
     # ── Briefing ─────────────────────────────────────────────────────
 

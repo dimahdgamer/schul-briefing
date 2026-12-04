@@ -975,3 +975,12 @@ def test_bus_watch_always_sends_on_time_once_at_lead(client, monkeypatch):
     for minute in (40, 49, 50, 51, 55):
         asyncio.run(service.watch_bus(datetime(day.year, day.month, day.day, 6, minute, tzinfo=tz)))
     assert sent == ["Bus pünktlich"]
+
+
+def test_eva_stats_in_demo(client):
+    http, _ = client
+    http.post("/api/login", json={"password": "geheim"})
+    data = http.get("/api/eva").json()
+    assert data["totals"]["planned_hours"] > 0
+    assert data["since"] and len(data["by_weekday"]) == 5
+    assert data["totals"]["eva_hours"] == sum(s["eva"] for s in data["by_subject"])

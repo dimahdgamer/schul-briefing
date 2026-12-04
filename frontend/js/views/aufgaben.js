@@ -4,7 +4,7 @@ import { addDays, daysBetween, errorState, esc, icon, inDays, isNoLessonPlacehol
 
 export const title = "Aufgaben";
 
-const TABS = ["hausaufgaben", "klausuren", "beurlaubung", "fehlzeiten"];
+const TABS = ["hausaufgaben", "klausuren", "beurlaubung", "fehlzeiten", "eva"];
 const EXAM_TYPES = ["Klausur", "Test", "Klassenarbeit"];
 
 function readPref(key, fallback) {
@@ -215,6 +215,51 @@ function absencesView(data, onlyUnexcused) {
   return `<div class="fz">${parts.join("")}</div>`;
 }
 
+// ── EVA-Zähler ───────────────────────────────────────────────────────
+
+const num = (value) => String(value).replace(".", ",");
+const monthName = (key) => new Date(`${key}-15T12:00:00`).toLocaleDateString("de-DE", { month: "short" });
+
+function evaBar(label, eva, total, percent, max) {
+  const width = max ? Math.max(eva ? 3 : 0, Math.round((100 * eva) / max)) : 0;
+  return `
+    <li class="eva-row">
+      <span class="eva-label">${esc(label)}</span>
+      <span class="eva-bar" aria-hidden="true"><span style="width:${width}%"></span></span>
+      <span class="eva-num">${eva} von ${total} · ${num(percent)} %</span>
+    </li>`;
+}
+
+function evaView(data) {
+  const t = data.totals;
+  if (!t.eva_hours) {
+    return `<div class="empty reveal"><span class="serif">Noch keine EVA</span>Seit ${esc(shortDate(data.since))} gab es keine EVA-Stunde.${data.upcoming_eva ? ` Geplant: ${plural(data.upcoming_eva, "Stunde", "Stunden")}.` : ""}</div>`;
+  }
+  const subjectMax = Math.max(...data.by_subject.map((s) => s.eva));
+  const dayMax = Math.max(...data.by_weekday.map((d) => d.eva));
+  const monthMax = Math.max(...data.by_month.map((m) => m.eva));
+  return `
+    <div class="eva">
+      <div class="bento reveal">
+        <div class="tile"><span class="tile-label">EVA-Stunden</span><span class="tile-value">${t.eva_hours}</span><span class="tile-note">seit ${esc(shortDate(data.since))}</span></div>
+        <div class="tile"><span class="tile-label">Anteil am Unterricht</span><span class="tile-value">${num(t.eva_percent)} %</span><span class="tile-note">von ${t.planned_hours} Stunden</span></div>
+        <div class="tile"><span class="tile-label">Ø pro Woche</span><span class="tile-value">${num(t.avg_per_week)}</span><span class="tile-note">in ${plural(t.weeks, "Woche", "Wochen")} mit Unterricht</span></div>
+        <div class="tile"><span class="tile-label">Tage mit EVA</span><span class="tile-value">${t.eva_days}</span><span class="tile-note">von ${t.school_days} Schultagen · Ø ${num(t.avg_per_eva_day)} Std pro EVA-Tag</span></div>
+      </div>
+      <section class="section reveal"><h2 class="section-title">Nach Fach<span class="aside">${data.by_subject.length}</span></h2>
+        <p class="muted">Erste Zahl: EVA-Stunden des Fachs. Prozent: Anteil an allen Stunden dieses Fachs.</p>
+        <ul class="eva-list">${data.by_subject.map((s) => evaBar(s.subject, s.eva, s.total, s.percent_of_subject, subjectMax)).join("")}</ul>
+      </section>
+      <section class="section reveal"><h2 class="section-title">Nach Wochentag</h2>
+        <ul class="eva-list">${data.by_weekday.map((d) => evaBar(d.label, d.eva, d.total, d.percent, dayMax)).join("")}</ul>
+      </section>
+      <section class="section reveal"><h2 class="section-title">Nach Monat</h2>
+        <ul class="eva-list">${data.by_month.map((m) => evaBar(monthName(m.month), m.eva, m.total, m.percent, monthMax)).join("")}</ul>
+      </section>
+      ${data.upcoming_eva ? `<p class="muted">Dazu geplant: ${plural(data.upcoming_eva, "EVA-Stunde", "EVA-Stunden")}.</p>` : ""}
+    </div>`;
+}
+
 // ── Eingabe ──────────────────────────────────────────────────────────
 
 async function loadOwn() {
@@ -345,14 +390,14 @@ export async function editLeave(existing, ctx) {
 
 // ── Seite ────────────────────────────────────────────────────────────
 
-const LABELS = { hausaufgaben: "Hausaufgaben", klausuren: "Klausuren", beurlaubung: "Beurlaubung", fehlzeiten: "Fehlzeiten" };
+const LABELS = { hausaufgaben: "Hausaufgaben", klausuren: "Klausuren", beurlaubung: "Beurlaubung", fehlzeiten: "Fehlzeiten", eva: "EVA" };
 
 export async function render(main, params, ctx) {
   const tab = TABS.includes(params.tab) ? params.tab : "hausaufgaben";
   main.innerHTML = skeleton(4);
   let data;
   try {
-    data = await api({ klausuren: "/exams", beurlaubung: "/own", fehlzeiten: "/absences" }[tab] || "/homework");
+    data = await api({ klausuren: "/exams", beurlaubung: "/own", fehlzeiten: "/absences", eva: "/eva" }[tab] || "/homework");
   } catch (error) {
     if (!ctx.isCurrent()) return;
     main.innerHTML = errorState(error);
@@ -378,6 +423,7 @@ export async function render(main, params, ctx) {
     klausuren: () => examsView(data),
     beurlaubung: () => leavesView(data),
     fehlzeiten: () => absencesView(data, onlyUnexcused),
+    eva: () => evaView(data),
   }[tab]?.() ?? homeworkView(data, hideDone);
 
   main.innerHTML = `

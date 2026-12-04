@@ -237,6 +237,14 @@ async def week(start: str | None = None) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=f"Stundenplan konnte nicht geladen werden: {exc}") from exc
 
 
+@app.get("/api/eva", dependencies=[Depends(require_auth)])
+async def eva() -> dict[str, Any]:
+    try:
+        return await service.eva_stats()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"EVA-Statistik konnte nicht geladen werden: {exc}") from exc
+
+
 @app.get("/api/homework", dependencies=[Depends(require_auth)])
 async def homework() -> dict[str, Any]:
     done = service.db.homework_done_ids()
