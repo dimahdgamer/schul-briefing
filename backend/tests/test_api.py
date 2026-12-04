@@ -984,3 +984,12 @@ def test_eva_stats_in_demo(client):
     assert data["totals"]["planned_hours"] > 0
     assert data["since"] and len(data["by_weekday"]) == 5
     assert data["totals"]["eva_hours"] == sum(s["eva"] for s in data["by_subject"])
+
+
+def test_eva_compare_is_opt_in(client):
+    http, _ = client
+    http.post("/api/login", json={"password": "geheim"})
+    assert http.get("/api/eva/compare").json() == {"enabled": False, "items": []}
+    data = http.put("/api/eva/compare", json={"enabled": True}).json()
+    assert data["enabled"] is True and [i["me"] for i in data["items"]] == [True]
+    assert http.put("/api/eva/compare", json={"enabled": False}).json()["items"] == []

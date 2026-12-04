@@ -230,10 +230,29 @@ function evaBar(label, eva, percent, max) {
     </li>`;
 }
 
+function compareSection(compare) {
+  if (!compare.enabled) {
+    return `<section class="section reveal"><h2 class="section-title">Vergleich</h2>
+      <p class="muted">Du kannst deine EVA-Zahlen mit anderen vergleichen. Dafür siehst du die Zahlen der anderen, die mitmachen, und sie sehen deinen Namen und deine Zahlen. Das ist freiwillig, du kannst jederzeit aufhören.</p>
+      <button class="btn small" data-action="eva-compare" data-enabled="1">Mit anderen vergleichen</button></section>`;
+  }
+  const max = Math.max(1, ...compare.items.map((i) => i.eva_percent));
+  const rows = compare.items.map((i) => `
+    <li class="eva-row">
+      <span class="eva-label">${esc(i.name)}${i.me ? " (du)" : ""}</span>
+      <span class="eva-bar" aria-hidden="true"><span style="width:${Math.max(i.eva_hours ? 3 : 0, Math.round((100 * i.eva_percent) / max))}%"></span></span>
+      <span class="eva-num">${num(i.eva_percent)} % · ${i.eva_hours} Std · Ø ${num(i.avg_per_week)}/Woche</span>
+    </li>`).join("");
+  return `<section class="section reveal"><h2 class="section-title">Vergleich<span class="aside">${compare.items.length}</span></h2>
+    <p class="muted">Sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.</p>
+    <ul class="eva-list">${rows}</ul>
+    <button class="btn ghost small" data-action="eva-compare" data-enabled="0">Nicht mehr mitmachen</button></section>`;
+}
+
 function evaView(data) {
   const t = data.totals;
   if (!t.eva_hours) {
-    return `<div class="empty reveal"><span class="serif">Noch keine EVA</span>Seit ${esc(shortDate(data.since))} gab es keine EVA-Stunde.${data.upcoming_eva ? ` Geplant: ${plural(data.upcoming_eva, "Stunde", "Stunden")}.` : ""}</div>`;
+    return `<div class="empty reveal"><span class="serif">Noch keine EVA</span>Seit ${esc(shortDate(data.since))} gab es keine EVA-Stunde.${data.upcoming_eva ? ` Geplant: ${plural(data.upcoming_eva, "Stunde", "Stunden")}.` : ""}</div>${compareSection(data.compare)}`;
   }
   const subjectMax = Math.max(...data.by_subject.map((s) => s.eva));
   const dayMax = Math.max(...data.by_weekday.map((d) => d.eva));
@@ -256,6 +275,7 @@ function evaView(data) {
       <section class="section reveal"><h2 class="section-title">Nach Monat</h2>
         <ul class="eva-list">${data.by_month.map((m) => evaBar(monthName(m.month), m.eva, m.percent, monthMax)).join("")}</ul>
       </section>
+      ${compareSection(data.compare)}
       ${data.upcoming_eva ? `<p class="muted">Dazu geplant: ${plural(data.upcoming_eva, "EVA-Stunde", "EVA-Stunden")}.</p>` : ""}
     </div>`;
 }
@@ -397,7 +417,9 @@ export async function render(main, params, ctx) {
   main.innerHTML = skeleton(4);
   let data;
   try {
-    data = await api({ klausuren: "/exams", beurlaubung: "/own", fehlzeiten: "/absences", eva: "/eva" }[tab] || "/homework");
+    data = tab === "eva"
+      ? Object.assign(await api("/eva"), { compare: await api("/eva/compare") })
+      : await api({ klausuren: "/exams", beurlaubung: "/own", fehlzeiten: "/absences" }[tab] || "/homework");
   } catch (error) {
     if (!ctx.isCurrent()) return;
     main.innerHTML = errorState(error);
@@ -440,6 +462,14 @@ export async function render(main, params, ctx) {
     olderOpen = event.currentTarget.open;
   });
 
+  main.querySelector("[data-action=eva-compare]")?.addEventListener("click", async (event) => {
+    try {
+      await api("/eva/compare", { method: "PUT", body: { enabled: event.currentTarget.dataset.enabled === "1" } });
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    ctx.rerender();
+  });
   main.querySelector("[data-action=toggle-done]")?.addEventListener("click", () => {
     writePref("hideDone", !hideDone);
     ctx.rerender();

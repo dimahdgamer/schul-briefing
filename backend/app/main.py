@@ -242,6 +242,45 @@ async def eva() -> dict[str, Any]:
     return service.eva_stats()
 
 
+def _eva_entry(name: str, app_service: AppService, me: bool) -> dict[str, Any]:
+    result = app_service.eva_stats()
+    totals = result["totals"]
+    return {
+        "name": name, "me": me, "since": result["since"], "estimated": bool(result["estimated_until"]),
+        "eva_hours": totals["eva_hours"], "planned_hours": totals["planned_hours"],
+        "eva_percent": totals["eva_percent"], "avg_per_week": totals["avg_per_week"],
+    }
+
+
+@app.get("/api/eva/compare", dependencies=[Depends(require_auth)])
+async def eva_compare() -> dict[str, Any]:
+    """Vergleich der EVA-Zahlen, nur für Konten, die selbst mitmachen. Wer nicht mitmacht, sieht und zeigt nichts."""
+    mine = _current.get()
+    if not mine.db.settings()["eva_compare"]:
+        return {"enabled": False, "items": []}
+    items = []
+    if owner.db.settings()["eva_compare"]:
+        name = owner.sync.account()["name"] or "Besitzer"
+        items.append(_eva_entry(name, owner, mine is owner))
+    for entry in owner.friends.entries():
+        if entry.get("ui") != "on" or entry.get("needs_login"):
+            continue
+        try:
+            friend_app = owner.friends.app_for(entry)
+        except FriendError:
+            continue
+        if friend_app.db.settings()["eva_compare"]:
+            items.append(_eva_entry(entry["label"], friend_app, mine is friend_app))
+    items.sort(key=lambda i: (-i["eva_percent"], i["name"]))
+    return {"enabled": True, "items": items}
+
+
+@app.put("/api/eva/compare", dependencies=[Depends(require_auth)])
+async def eva_compare_set(body: dict[str, Any]) -> dict[str, Any]:
+    service.db.update_settings({"eva_compare": bool(body.get("enabled"))})
+    return await eva_compare()
+
+
 @app.get("/api/homework", dependencies=[Depends(require_auth)])
 async def homework() -> dict[str, Any]:
     done = service.db.homework_done_ids()

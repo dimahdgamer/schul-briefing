@@ -82,6 +82,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "notify_messages": True,
     "notify_calendar": True,
     "notify_absences": True,
+    # EVA-Vergleich: Name und EVA-Zahlen sind für andere sichtbar, die ebenfalls mitmachen
+    "eva_compare": False,
     # Fächer mit Klausur. Leer: alle Klassenarbeiten aus Schulmanager zeigen. Sonst nur die dieser Fächer.
     "written_subjects": [],
     # Bus-Check: Haltestelle, Linie und Abfahrt. "fixed": bus_time, "auto": bus_offset Minuten vor der ersten Stunde,
