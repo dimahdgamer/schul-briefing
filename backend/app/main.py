@@ -239,10 +239,7 @@ async def week(start: str | None = None) -> dict[str, Any]:
 
 @app.get("/api/eva", dependencies=[Depends(require_auth)])
 async def eva() -> dict[str, Any]:
-    try:
-        return await service.eva_stats()
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"EVA-Statistik konnte nicht geladen werden: {exc}") from exc
+    return service.eva_stats()
 
 
 @app.get("/api/homework", dependencies=[Depends(require_auth)])

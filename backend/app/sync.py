@@ -30,6 +30,7 @@ NOTIFY_SETTING = {
     "absences": "notify_absences",
 }
 MAX_SINGLE_PUSHES = 4
+LESSON_LOG_KEY = "lesson_log"  # Stunde (id) -> [Datum, Fach, Zustand], wächst mit jedem Abruf
 DISABLED_STATUS = {403, 404}  # "Modul nicht gebucht / für diese Rolle nicht freigegeben"
 # Erhöhen, wenn sich die IDs normalisierter Einträge ändern. Der erste Abruf danach
 # legt nur einen neuen Ausgangsstand an, statt alles als Änderung zu melden.
@@ -281,6 +282,8 @@ class SyncService:
             previous = None if fresh_start else self.db.snapshot(module)
             changes.extend(self._diff(module, previous, items, today))
             self.db.save_snapshot(module, items)
+            if module == "lessons":
+                self._log_lessons(items, today)
         self._lesson_cache.clear()
 
         await self._record_and_push(changes, settings)
@@ -292,6 +295,18 @@ class SyncService:
         self.db.prune_events()
         log.info("Sync fertig (%s): %d Änderungen", trigger, len(changes))
         return {"ok": True, "changes": len(changes), "module_errors": module_errors}
+
+    def _log_lessons(self, items: list[dict[str, Any]], today: date) -> None:
+        """Merkt sich vergangene Stunden dauerhaft (für die EVA-Statistik).
+
+        Schulmanager liefert nur den aktuellen Stundenplan, keine alten Wochen. Deshalb zählt die App ab
+        dem ersten Abruf selbst mit. Spätere Abrufe überschreiben dieselbe Stunde mit dem neueren Zustand."""
+        log_ = self.db.get(LESSON_LOG_KEY, {}) or {}
+        cutoff = today.isoformat()
+        for lesson in items:
+            if lesson["date"] <= cutoff and lesson.get("state") not in ("event", "exam"):
+                log_[lesson["id"]] = [lesson["date"], lesson["subject"], lesson["state"]]
+        self.db.set(LESSON_LOG_KEY, log_)
 
     def _normalize(self, module: str, data: Any, student_id: Any, done: dict[str, Any]) -> Any:
         if module == "lessons":

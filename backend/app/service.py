@@ -20,7 +20,7 @@ from .friends import Friends
 from .holidays import SchoolCalendar
 from .push import Pusher
 from .schulmanager import USER_AGENT, RpcCall, SchulmanagerError
-from .sync import MODULES, SyncService
+from .sync import LESSON_LOG_KEY, MODULES, SyncService
 
 log = logging.getLogger(__name__)
 
@@ -437,39 +437,24 @@ class AppService:
 
     # ── EVA-Statistik ────────────────────────────────────────────────
 
-    EVA_CACHE_SECONDS = 3600
-    EVA_PARALLEL = 3
-    _eva_cache: tuple[date, float, dict[str, Any]] | None = None
-
-    def school_year_start(self, today: date) -> date:
-        """Das Schuljahr beginnt für die Statistik am 1. August."""
-        return date(today.year if today.month >= 8 else today.year - 1, 8, 1)
-
-    async def eva_stats(self) -> dict[str, Any]:
-        """EVA-Zähler über das ganze Schuljahr. Der Teil vor dem Snapshot-Fenster kommt live (in Monatsblöcken)."""
+    def eva_stats(self) -> dict[str, Any]:
+        """EVA-Zähler. Schulmanager liefert keine alten Wochen, deshalb zählt die App ab dem ersten Abruf
+        selbst mit (`SyncService._log_lessons`). Ältere EVA-Stunden kommen aus dem Verlauf (nur EVA, ohne
+        Gesamtstunden). Der aktuelle Stundenplan ergänzt die kommenden Stunden."""
         today = self.today()
-        cached = self._eva_cache
-        if cached and cached[0] == today and time.monotonic() - cached[1] < self.EVA_CACHE_SECONDS:
-            return cached[2]
-        window_start, _ = self.sync.lesson_window(today)
-        first = self.school_year_start(today)
-        blocks: list[tuple[date, date]] = []
-        cursor = first
-        while cursor < window_start:
-            last = min(window_start - timedelta(days=1), (cursor.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1))
-            blocks.append((cursor, last))
-            cursor = last + timedelta(days=1)
-        limit = asyncio.Semaphore(self.EVA_PARALLEL)
-
-        async def load(start: date, end: date) -> list[dict[str, Any]]:
-            async with limit:
-                return await self.sync.lessons_for(start, end)
-
-        loaded = await asyncio.gather(*(load(s, e) for s, e in blocks))
-        lessons = [l for part in loaded for l in part] + [l for l in self.snap("lessons") if l["date"] >= first.isoformat()]
-        result = stats.eva_stats(lessons, today)
-        result["since"] = first.isoformat()
-        self._eva_cache = (today, time.monotonic(), result)
+        logged = self.db.get(LESSON_LOG_KEY, {}) or {}
+        lessons = {key: {"date": v[0], "subject": v[1], "state": v[2]} for key, v in logged.items()}
+        tracked = [v[0] for v in logged.values()]
+        tracked_from = min(tracked) if tracked else today.isoformat()
+        history = [dict(r) for r in self.db.query(
+            "SELECT body, ref_date FROM events WHERE category = 'lessons' AND body LIKE '%EVA%'")]
+        for key, v in stats.eva_from_events(history).items():
+            lessons.setdefault(key, {"date": v[0], "subject": v[1], "state": v[2]})
+        for lesson in self.snap("lessons"):
+            lessons.setdefault(lesson["id"], lesson)
+        result = stats.eva_stats(list(lessons.values()), today, tracked_from, self.calendar.is_school_day)
+        first = min((l["date"] for l in lessons.values() if l["date"] <= today.isoformat()), default=today.isoformat())
+        result["since"] = first
         return result
 
     # ── Briefing ─────────────────────────────────────────────────────

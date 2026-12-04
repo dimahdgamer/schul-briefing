@@ -36,3 +36,20 @@ def test_empty_has_no_division_by_zero():
     result = stats.eva_stats([], TODAY)
     assert result["totals"]["eva_percent"] == 0 and result["totals"]["avg_per_week"] == 0
     assert result["by_subject"] == []
+
+
+def test_history_events_give_eva_hours_but_no_percent():
+    events = [
+        {"ref_date": "2026-10-08", "body": "3–4. Stunde: Englisch als EVA\n5. Stunde: Erdkunde fällt aus"},
+        {"ref_date": "2026-10-07", "body": "7. Stunde: Erdkunde in Raum EVA statt S 07"},
+    ]
+    old = stats.eva_from_events(events)
+    assert sorted(old) == ["2026-10-07#7#Erdkunde", "2026-10-08#3#Englisch", "2026-10-08#4#Englisch"]
+    rows = [{"date": d, "subject": s, "state": "eva"} for d, s, _ in old.values()]
+    rows.append({"date": "2026-12-01", "subject": "Englisch", "state": "regular"})
+    rows.append({"date": "2026-12-01", "subject": "Englisch", "state": "eva"})
+    result = stats.eva_stats(rows, TODAY, tracked_from="2026-12-01")
+    assert result["totals"]["eva_hours"] == 4 and result["totals"]["planned_hours"] == 2
+    assert result["totals"]["eva_percent"] == 50.0  # nur die Zeit seit tracked_from
+    english = next(r for r in result["by_subject"] if r["subject"] == "Englisch")
+    assert english["eva"] == 3 and english["percent_of_subject"] == 50.0

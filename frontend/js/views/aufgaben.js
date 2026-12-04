@@ -220,13 +220,13 @@ function absencesView(data, onlyUnexcused) {
 const num = (value) => String(value).replace(".", ",");
 const monthName = (key) => new Date(`${key}-15T12:00:00`).toLocaleDateString("de-DE", { month: "short" });
 
-function evaBar(label, eva, total, percent, max) {
+function evaBar(label, eva, percent, max) {
   const width = max ? Math.max(eva ? 3 : 0, Math.round((100 * eva) / max)) : 0;
   return `
     <li class="eva-row">
       <span class="eva-label">${esc(label)}</span>
       <span class="eva-bar" aria-hidden="true"><span style="width:${width}%"></span></span>
-      <span class="eva-num">${eva} von ${total} · ${num(percent)} %</span>
+      <span class="eva-num">${eva} Std · ${num(percent)} %</span>
     </li>`;
 }
 
@@ -242,19 +242,19 @@ function evaView(data) {
     <div class="eva">
       <div class="bento reveal">
         <div class="tile"><span class="tile-label">EVA-Stunden</span><span class="tile-value">${t.eva_hours}</span><span class="tile-note">seit ${esc(shortDate(data.since))}</span></div>
-        <div class="tile"><span class="tile-label">Anteil am Unterricht</span><span class="tile-value">${num(t.eva_percent)} %</span><span class="tile-note">von ${t.planned_hours} Stunden</span></div>
+        <div class="tile"><span class="tile-label">Anteil am Unterricht</span><span class="tile-value">${num(t.eva_percent)} %</span><span class="tile-note">von ${t.planned_hours} Stunden seit ${esc(shortDate(t.tracked_from))}</span></div>
         <div class="tile"><span class="tile-label">Ø pro Woche</span><span class="tile-value">${num(t.avg_per_week)}</span><span class="tile-note">in ${plural(t.weeks, "Woche", "Wochen")} mit Unterricht</span></div>
         <div class="tile"><span class="tile-label">Tage mit EVA</span><span class="tile-value">${t.eva_days}</span><span class="tile-note">von ${t.school_days} Schultagen · Ø ${num(t.avg_per_eva_day)} Std pro EVA-Tag</span></div>
       </div>
       <section class="section reveal"><h2 class="section-title">Nach Fach<span class="aside">${data.by_subject.length}</span></h2>
-        <p class="muted">Erste Zahl: EVA-Stunden des Fachs. Prozent: Anteil an allen Stunden dieses Fachs.</p>
-        <ul class="eva-list">${data.by_subject.map((s) => evaBar(s.subject, s.eva, s.total, s.percent_of_subject, subjectMax)).join("")}</ul>
+        <p class="muted">Prozent: Anteil der EVA an allen Stunden des Fachs, gezählt seit ${esc(shortDate(t.tracked_from))}. Davor kennt die App nur die EVA-Stunden aus dem Verlauf.</p>
+        <ul class="eva-list">${data.by_subject.map((s) => evaBar(s.subject, s.eva, s.percent_of_subject, subjectMax)).join("")}</ul>
       </section>
       <section class="section reveal"><h2 class="section-title">Nach Wochentag</h2>
-        <ul class="eva-list">${data.by_weekday.map((d) => evaBar(d.label, d.eva, d.total, d.percent, dayMax)).join("")}</ul>
+        <ul class="eva-list">${data.by_weekday.map((d) => evaBar(d.label, d.eva, d.percent, dayMax)).join("")}</ul>
       </section>
       <section class="section reveal"><h2 class="section-title">Nach Monat</h2>
-        <ul class="eva-list">${data.by_month.map((m) => evaBar(monthName(m.month), m.eva, m.total, m.percent, monthMax)).join("")}</ul>
+        <ul class="eva-list">${data.by_month.map((m) => evaBar(monthName(m.month), m.eva, m.percent, monthMax)).join("")}</ul>
       </section>
       ${data.upcoming_eva ? `<p class="muted">Dazu geplant: ${plural(data.upcoming_eva, "EVA-Stunde", "EVA-Stunden")}.</p>` : ""}
     </div>`;
