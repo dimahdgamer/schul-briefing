@@ -242,12 +242,12 @@ function evaView(data) {
     <div class="eva">
       <div class="bento reveal">
         <div class="tile"><span class="tile-label">EVA-Stunden</span><span class="tile-value">${t.eva_hours}</span><span class="tile-note">seit ${esc(shortDate(data.since))}</span></div>
-        <div class="tile"><span class="tile-label">Anteil am Unterricht</span><span class="tile-value">${num(t.eva_percent)} %</span><span class="tile-note">von ${t.planned_hours} Stunden seit ${esc(shortDate(t.tracked_from))}</span></div>
+        <div class="tile"><span class="tile-label">Anteil am Unterricht</span><span class="tile-value">${num(t.eva_percent)} %</span><span class="tile-note">von ${t.planned_hours} Stunden${data.estimated_until ? " (teils hochgerechnet)" : ""}</span></div>
         <div class="tile"><span class="tile-label">Ø pro Woche</span><span class="tile-value">${num(t.avg_per_week)}</span><span class="tile-note">in ${plural(t.weeks, "Woche", "Wochen")} mit Unterricht</span></div>
         <div class="tile"><span class="tile-label">Tage mit EVA</span><span class="tile-value">${t.eva_days}</span><span class="tile-note">von ${t.school_days} Schultagen · Ø ${num(t.avg_per_eva_day)} Std pro EVA-Tag</span></div>
       </div>
       <section class="section reveal"><h2 class="section-title">Nach Fach<span class="aside">${data.by_subject.length}</span></h2>
-        <p class="muted">Prozent: Anteil der EVA an allen Stunden des Fachs, gezählt seit ${esc(shortDate(t.tracked_from))}. Davor kennt die App nur die EVA-Stunden aus dem Verlauf.</p>
+        <p class="muted">Prozent: Anteil der EVA an allen Stunden des Fachs.${data.estimated_until ? ` Die übrigen Stunden vor dem ${esc(shortDate(data.estimated_until))} sind aus deinem aktuellen Stundenplan hochgerechnet, weil Schulmanager alte Wochen nicht mehr liefert.` : ""}</p>
         <ul class="eva-list">${data.by_subject.map((s) => evaBar(s.subject, s.eva, s.percent_of_subject, subjectMax)).join("")}</ul>
       </section>
       <section class="section reveal"><h2 class="section-title">Nach Wochentag</h2>

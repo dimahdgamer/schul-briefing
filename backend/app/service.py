@@ -437,24 +437,57 @@ class AppService:
 
     # ── EVA-Statistik ────────────────────────────────────────────────
 
+    def _plan_template(self, today: date) -> dict[int, list[tuple[str, str]]]:
+        """Wochentag -> (Stunde, Fach) aus dem Stundenplan nahe heute, als Vorlage für die Zeit davor.
+
+        Das Fach steht ursprünglich in der ID (`Datum#Stunde#Fach`), auch wenn die Stunde ausfiel oder vertreten wurde."""
+        by_day: dict[str, list[tuple[str, str]]] = {}
+        for lesson in self.snap("lessons"):
+            if lesson["state"] in ("event", "exam", "extra"):
+                continue
+            _, hour, subject = (lesson["id"].split("#") + ["", ""])[:3]
+            by_day.setdefault(lesson["date"], []).append((hour, subject))
+        template: dict[int, list[tuple[str, str]]] = {}
+        for iso in sorted(by_day, key=lambda d: abs((date.fromisoformat(d) - today).days)):
+            day = date.fromisoformat(iso)
+            if day.weekday() < 5 and day.weekday() not in template and self.calendar.is_school_day(day):
+                template[day.weekday()] = by_day[iso]
+        return template
+
     def eva_stats(self) -> dict[str, Any]:
         """EVA-Zähler. Schulmanager liefert keine alten Wochen, deshalb zählt die App ab dem ersten Abruf
-        selbst mit (`SyncService._log_lessons`). Ältere EVA-Stunden kommen aus dem Verlauf (nur EVA, ohne
-        Gesamtstunden). Der aktuelle Stundenplan ergänzt die kommenden Stunden."""
+        selbst mit (`SyncService._log_lessons`). Für die Zeit davor (seit dem Start der App) kommen die EVA-Stunden
+        aus dem Verlauf und die übrigen Stunden aus dem heutigen Stundenplan, hochgerechnet auf jeden Schultag."""
         today = self.today()
         logged = self.db.get(LESSON_LOG_KEY, {}) or {}
         lessons = {key: {"date": v[0], "subject": v[1], "state": v[2]} for key, v in logged.items()}
-        tracked = [v[0] for v in logged.values()]
-        tracked_from = min(tracked) if tracked else today.isoformat()
+        tracked_from = min((v[0] for v in logged.values()), default=today.isoformat())
         history = [dict(r) for r in self.db.query(
             "SELECT body, ref_date FROM events WHERE category = 'lessons' AND body LIKE '%EVA%'")]
-        for key, v in stats.eva_from_events(history).items():
+        known = stats.eva_from_events(history)
+        for key, v in known.items():
             lessons.setdefault(key, {"date": v[0], "subject": v[1], "state": v[2]})
+        # Hochrechnung: jeder Schultag seit dem Start der App bekommt die Stunden der Vorlage
+        start_row = self.db.query_one("SELECT MIN(created_at) AS first FROM events")
+        start = (start_row["first"] or "")[:10] if start_row else ""
+        template = self._plan_template(today)
+        estimated = 0
+        if start and template:
+            day = date.fromisoformat(start)
+            while day.isoformat() < tracked_from and day <= today:
+                if day.weekday() in template and self.calendar.is_school_day(day):
+                    for hour, subject in template[day.weekday()]:
+                        key = f"{day.isoformat()}#{hour}#{subject}"
+                        if key not in lessons:
+                            lessons[key] = {"date": day.isoformat(), "subject": subject, "state": "regular"}
+                            estimated += 1
+                day += timedelta(days=1)
         for lesson in self.snap("lessons"):
             lessons.setdefault(lesson["id"], lesson)
-        result = stats.eva_stats(list(lessons.values()), today, tracked_from, self.calendar.is_school_day)
-        first = min((l["date"] for l in lessons.values() if l["date"] <= today.isoformat()), default=today.isoformat())
-        result["since"] = first
+        counted_from = start if estimated else tracked_from
+        result = stats.eva_stats(list(lessons.values()), today, counted_from, self.calendar.is_school_day)
+        result["since"] = min((l["date"] for l in lessons.values() if l["date"] <= today.isoformat()), default=today.isoformat())
+        result["estimated_until"] = tracked_from if estimated else None
         return result
 
     # ── Briefing ─────────────────────────────────────────────────────
