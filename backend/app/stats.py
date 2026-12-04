@@ -125,7 +125,7 @@ def eva_stats(
             "school_days": len(school_days),
             "weeks": week_count,
             "avg_per_week": round(eva_hours / week_count, 1) if week_count else 0.0,
-            "avg_per_school_day": round(eva_hours / len(school_days), 2) if school_days else 0.0,
+            "avg_per_school_day": round(eva_tracked / len(school_days), 2) if school_days else 0.0,
             "avg_per_eva_day": round(eva_hours / len(eva_days), 1) if eva_days else 0.0,
         },
         "upcoming_eva": upcoming,
