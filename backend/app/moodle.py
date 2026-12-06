@@ -18,7 +18,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html
+import json
 import logging
+import mimetypes
 import re
 import shutil
 import time
@@ -26,7 +28,8 @@ from collections import OrderedDict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -46,6 +49,8 @@ ACCOUNT_CAP = 1024 * 1024 * 1024  # Spiegel je Konto höchstens 1 GB
 OVERVIEW_MINUTES = 30  # Kurse und Fristen
 COURSE_MINUTES = 10  # ausgewählte Kurse an Schultagen
 COURSE_MINUTES_OFF = 60  # ausgewählte Kurse am Wochenende und in den Ferien
+SNAPSHOT_VERSION = 2  # neue Aufbereitung: gespiegelte Kurse beim nächsten Abruf ganz neu holen
+UPLOAD_CAP = 95 * 1024 * 1024  # Cloudflare nimmt höchstens 100 MB je Anfrage an
 FULL_MINUTES = 60  # spätestens so oft der ganze Kursinhalt (updates_since meldet nicht jede Freischaltung)
 LIVE_CACHE_SECONDS = 300  # nicht ausgewählte Kurse: so lange gilt ein geöffneter Kurs als aktuell
 LIVE_CACHE_SIZE = 20
@@ -131,6 +136,26 @@ class MoodleClient:
                 raise MoodleError("Die Moodle-Anmeldung ist abgelaufen. Bitte neu verbinden.", "auth")
             raise MoodleError(str(data.get("message") or code or "Moodle-Fehler"), "server")
         return data
+
+    async def upload(self, name: str, data: bytes, draft: int = 0) -> int:
+        """Legt eine Datei in einen Entwurfsbereich von Moodle (0: neuer Bereich). Gibt die Bereichs-ID zurück."""
+        try:
+            resp = await self._http.post(
+                f"{self.base}/webservice/upload.php",
+                data={"token": self.token, "filearea": "draft", "itemid": str(draft)},
+                files={"file_1": (name, data, "application/octet-stream")},
+                timeout=httpx.Timeout(300, connect=10),
+            )
+        except httpx.HTTPError as exc:
+            raise MoodleError("Moodle ist gerade nicht erreichbar.", "net") from exc
+        result = _json(resp)
+        if isinstance(result, dict):
+            if result.get("errorcode") in AUTH_CODES:
+                raise MoodleError("Die Moodle-Anmeldung ist abgelaufen. Bitte neu verbinden.", "auth")
+            raise MoodleError(str(result.get("error") or "Hochladen fehlgeschlagen"), "server")
+        if not isinstance(result, list) or not result or not result[0].get("itemid"):
+            raise MoodleError("Moodle hat das Hochladen nicht bestätigt.", "server")
+        return int(result[0]["itemid"])
 
     def owns(self, url: str) -> bool:
         """Nur Dateien vom eigenen Moodle bekommen das Token, nie eine fremde Adresse."""
@@ -243,60 +268,246 @@ def norm_deadlines(raw: Any, base: str, tz: ZoneInfo) -> list[dict[str, Any]]:
             "overdue": bool(ev.get("overdue")),
             "action": plain_text(action.get("name"), 80) if action else "",
             "url": _web_link(base, ev.get("url") or action.get("url")),
+            "cmid": _cmid(str(ev.get("url") or "")),
         })
     items.sort(key=lambda d: d["due"])
     return items
 
 
-def norm_contents(raw: Any, course_id: int, base: str, tz: ZoneInfo) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Abschnitte mit Modulen und Dateien, dazu die Dateiliste {Datei-ID: Moodle-Angaben} nur für den Server."""
-    sections: list[dict[str, Any]] = []
-    files: dict[str, dict[str, Any]] = {}
-    for section in raw if isinstance(raw, list) else []:
-        if not section.get("uservisible", True) or section.get("visible", 1) == 0:
-            continue
-        modules = []
-        for mod in section.get("modules") or []:
-            if not mod.get("uservisible", True) or mod.get("visible", 1) == 0:
-                continue
-            modname = str(mod.get("modname") or "")
-            entry: dict[str, Any] = {
-                "id": int(mod.get("id") or 0),
-                "name": plain_text(mod.get("name"), 200),
-                "type": modname,
-                "url": _web_link(base, mod.get("url")),
-                "text": plain_text(mod.get("description"), 600) if modname == "label" else "",
-                "link": "",
-                "files": [],
-            }
-            for content in mod.get("contents") or []:
-                kind = content.get("type")
-                if modname == "url" and kind == "url":
-                    entry["link"] = _external_link(content.get("fileurl"))
-                if modname not in FILE_MODULES or kind != "file" or not content.get("fileurl"):
-                    continue
-                url = str(content["fileurl"])
-                fid = file_id(course_id, url)
-                folder = str(content.get("filepath") or "/").strip("/")
-                name = plain_text(content.get("filename"), 200) or "Datei"
-                mtime = _local(content.get("timemodified"), tz)
-                info = {
-                    "id": fid,
-                    "name": name,
-                    "folder": folder,
-                    "size": int(content.get("filesize") or 0),
-                    "mtime": mtime.isoformat(timespec="minutes") if mtime else None,
-                    "mime": str(content.get("mimetype") or "application/octet-stream"),
-                }
-                entry["files"].append(info)
-                files[fid] = {**info, "url": url, "module": entry["name"]}
-            if modname == "label" and not entry["text"]:
-                continue
-            modules.append(entry)
-        summary = plain_text(section.get("summary"), 400)
-        if modules or summary:
-            sections.append({"name": plain_text(section.get("name"), 200), "summary": summary, "modules": modules})
-    return sections, files
+class _Html(HTMLParser):
+    """Text und Links aus Moodle-HTML (Seiten, Hinweise, Aufgabentexte)."""
+
+    BLOCKS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.links: list[tuple[str, str]] = []
+        self.media: list[str] = []
+        self._href: str | None = None
+        self._label: list[str] = []
+        self._skip = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag in ("script", "style"):
+            self._skip += 1
+        elif tag in self.BLOCKS:
+            self.parts.append("\n")
+        if tag == "li":
+            self.parts.append("• ")
+        if tag == "a" and values.get("href"):
+            self._href, self._label = str(values["href"]), []
+        if tag in ("img", "source", "video", "audio", "embed") and values.get("src"):
+            self.media.append(str(values["src"]))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style"):
+            self._skip = max(0, self._skip - 1)
+        elif tag in self.BLOCKS:
+            self.parts.append("\n")
+        if tag == "a" and self._href:
+            self.links.append((" ".join("".join(self._label).split()), self._href))
+            self._href = None
+
+    def handle_data(self, data: str) -> None:
+        if self._skip:
+            return
+        self.parts.append(data)
+        if self._href is not None:
+            self._label.append(data)
+
+
+def rich_text(value: Any, limit: int = 4000) -> tuple[str, list[tuple[str, str]], list[str]]:
+    """(Text, [(Linktext, Adresse)], [Medienadressen]) aus HTML."""
+    parser = _Html()
+    try:
+        parser.feed(str(value or ""))
+        parser.close()
+    except Exception:  # noqa: BLE001 - kaputtes HTML aus Moodle: dann eben nur der einfache Text
+        return plain_text(value, limit), [], []
+    lines = [" ".join(line.split()) for line in "".join(parser.parts).splitlines()]
+    text = "\n".join(line for line in lines if line and line != "•")
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return text, parser.links, parser.media
+
+
+class _Course:
+    """Sammelt beim Aufbereiten eines Kurses Dateien und Links."""
+
+    def __init__(self, course_id: int, base: str, tz: ZoneInfo) -> None:
+        self.course_id = course_id
+        self.base = base
+        self.tz = tz
+        self.files: dict[str, dict[str, Any]] = {}
+
+    def is_moodle_file(self, url: str) -> bool:
+        mine, other = urlsplit(self.base), urlsplit(url)
+        return other.netloc == mine.netloc and "/pluginfile.php/" in other.path
+
+    def file(self, raw: dict[str, Any], module: str, folder: str = "") -> dict[str, Any] | None:
+        url = str(raw.get("fileurl") or "")
+        if not url or not self.is_moodle_file(url):
+            return None
+        fid = file_id(self.course_id, url)
+        mtime = _local(raw.get("timemodified"), self.tz)
+        name = plain_text(raw.get("filename"), 200) or unquote(urlsplit(url).path.rsplit("/", 1)[-1]) or "Datei"
+        info = {
+            "id": fid,
+            "name": name,
+            "folder": folder,
+            "size": int(raw.get("filesize") or 0),
+            "mtime": mtime.isoformat(timespec="minutes") if mtime else None,
+            "mime": str(raw.get("mimetype") or mimetypes.guess_type(name)[0] or "application/octet-stream"),
+        }
+        self.files[fid] = {**info, "url": url, "module": module}
+        return info
+
+    def html(self, value: Any, module: str, limit: int = 4000) -> dict[str, Any]:
+        """Text, Links nach außen und eingebettete Moodle-Dateien eines HTML-Texts."""
+        text, links, media = rich_text(value, limit)
+        out_links: list[dict[str, str]] = []
+        files: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for label, href in links + [("", m) for m in media]:
+            href = html.unescape(href)
+            if self.is_moodle_file(href):
+                info = self.file({"fileurl": href, "filename": unquote(urlsplit(href).path.rsplit("/", 1)[-1])}, module)
+                if info and info["id"] not in seen:
+                    seen.add(info["id"])
+                    files.append(info)
+            elif href not in seen and (_external_link(href) or _web_link(self.base, href)):
+                seen.add(href)
+                out_links.append({"label": label or href, "url": href})
+        return {"text": text, "links": out_links, "files": files}
+
+
+def _assign_info(raw: dict[str, Any], tz: ZoneInfo) -> dict[str, Any]:
+    configs = {(c.get("plugin"), c.get("name")): c.get("value") for c in raw.get("configs") or []
+               if c.get("subtype") == "assignsubmission"}
+    due = _local(raw.get("duedate"), tz)
+    cutoff = _local(raw.get("cutoffdate"), tz)
+    start = _local(raw.get("allowsubmissionsfromdate"), tz)
+    return {
+        "id": int(raw.get("id") or 0),
+        "due": due.isoformat(timespec="minutes") if due else None,
+        "cutoff": cutoff.isoformat(timespec="minutes") if cutoff else None,
+        "opens": start.isoformat(timespec="minutes") if start else None,
+        "file_enabled": configs.get(("file", "enabled")) == "1",
+        "max_files": int(configs.get(("file", "maxfilesubmissions")) or 0),
+        "max_bytes": int(configs.get(("file", "maxsubmissionsizebytes")) or 0),
+        "types": str(configs.get(("file", "filetypeslist")) or ""),
+        "text_enabled": configs.get(("onlinetext", "enabled")) == "1",
+        "text_limit": int(configs.get(("onlinetext", "wordlimit")) or 0),
+        "drafts": bool(raw.get("submissiondrafts")),
+        "statement": plain_text(raw.get("submissionstatement"), 1000) if raw.get("requiresubmissionstatement") else "",
+        "nosubmissions": bool(raw.get("nosubmissions")),
+    }
+
+
+def norm_contents(raw: Any, course_id: int, base: str, tz: ZoneInfo,
+                  pages: dict[int, dict[str, Any]] | None = None,
+                  assigns: dict[int, dict[str, Any]] | None = None) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Abschnitte mit Modulen, Texten, Links und Dateien, dazu die Dateiliste {Datei-ID: Moodle-Angaben} nur für
+    den Server. Unterabschnitte (Moodle 4.5) stehen verschachtelt an der Stelle ihres Moduls."""
+    pages = pages or {}
+    assigns = assigns or {}
+    course = _Course(course_id, base, tz)
+    all_sections = [s for s in (raw if isinstance(raw, list) else []) if isinstance(s, dict)]
+    by_id = {int(s.get("id") or 0): s for s in all_sections}
+
+    def visible(item: dict[str, Any]) -> bool:
+        return bool(item.get("uservisible", True)) and item.get("visible", 1) != 0
+
+    def module(mod: dict[str, Any], depth: int) -> dict[str, Any] | None:
+        modname = str(mod.get("modname") or "")
+        name = plain_text(mod.get("name"), 200)
+        cmid = int(mod.get("id") or 0)
+        entry: dict[str, Any] = {"id": cmid, "name": name, "type": modname, "url": _web_link(base, mod.get("url")),
+                                 "text": "", "links": [], "link": "", "files": []}
+        if modname == "subsection":
+            try:
+                target = by_id.get(int(json.loads(mod.get("customdata") or "{}").get("sectionid") or 0))
+            except (ValueError, TypeError, AttributeError):
+                target = None
+            if target is None or not visible(target) or depth > 2:
+                return None
+            body = section(target, depth + 1)
+            if not body:
+                return None
+            entry.update(text=body["summary"], links=body["links"], modules=body["modules"])
+            return entry
+        if modname == "label":
+            rich = course.html(mod.get("description"), name, 1500)
+            entry.update(text=rich["text"], links=rich["links"], files=rich["files"])
+            return entry if (entry["text"] or entry["links"] or entry["files"]) else None
+        if modname == "page" and cmid in pages:
+            rich = course.html(pages[cmid].get("content"), name)
+            intro = course.html(pages[cmid].get("intro"), name, 600)
+            entry.update(text="\n".join(t for t in (intro["text"], rich["text"]) if t),
+                         links=intro["links"] + rich["links"], files=intro["files"] + rich["files"])
+            return entry
+        if modname == "assign" and cmid in assigns:
+            info = assigns[cmid]
+            rich = course.html(info.get("intro"), name, 2000)
+            attachments = [course.file(f, name) for f in info.get("introattachments") or []]
+            entry.update(text=rich["text"], links=rich["links"],
+                         files=rich["files"] + [f for f in attachments if f], assign=_assign_info(info, tz))
+            return entry
+        for content in mod.get("contents") or []:
+            kind = content.get("type")
+            if modname == "url" and kind == "url":
+                entry["link"] = _external_link(content.get("fileurl"))
+            elif modname in FILE_MODULES and kind == "file":
+                info = course.file(content, name, str(content.get("filepath") or "/").strip("/"))
+                if info:
+                    entry["files"].append(info)
+        if mod.get("description") and modname in ("url", "resource", "folder", "forum"):
+            rich = course.html(mod.get("description"), name, 600)
+            entry.update(text=rich["text"], links=rich["links"])
+            entry["files"] += [f for f in rich["files"] if f["id"] not in {x["id"] for x in entry["files"]}]
+        return entry
+
+    def section(raw_section: dict[str, Any], depth: int) -> dict[str, Any] | None:
+        modules = [m for m in (module(mod, depth) for mod in raw_section.get("modules") or [] if visible(mod)) if m]
+        rich = course.html(raw_section.get("summary"), plain_text(raw_section.get("name"), 200), 1500)
+        if not (modules or rich["text"] or rich["links"]):
+            return None
+        if rich["files"]:
+            modules.insert(0, {"id": 0, "name": "", "type": "files", "url": "", "text": "", "links": [], "link": "",
+                               "files": rich["files"]})
+        return {"name": plain_text(raw_section.get("name"), 200), "summary": rich["text"], "links": rich["links"],
+                "modules": modules}
+
+    sections = []
+    for raw_section in all_sections:
+        if raw_section.get("component") == "mod_subsection" or not visible(raw_section):
+            continue  # Unterabschnitte erscheinen in ihrem Modul
+        body = section(raw_section, 0)
+        if body:
+            sections.append(body)
+    return sections, course.files
+
+
+def _mark(modules: list[dict[str, Any]], stored: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Setzt bei jeder Datei, ob sie gespiegelt ist (auch in Unterabschnitten)."""
+    out = []
+    for m in modules:
+        files = [{**f, "stored": bool((stored.get(f["id"]) or {}).get("stored")),
+                  "skip": (stored.get(f["id"]) or {}).get("skip")} for f in m.get("files") or []]
+        entry = {**m, "files": files}
+        if m.get("modules"):
+            entry["modules"] = _mark(m["modules"], stored)
+        out.append(entry)
+    return out
+
+
+def _cmid(url: str) -> int:
+    try:
+        return int((parse_qs(urlsplit(url).query).get("id") or ["0"])[0])
+    except ValueError:
+        return 0
 
 
 def _change_key(info: dict[str, Any]) -> tuple[Any, ...]:
@@ -318,6 +529,7 @@ class MoodleService:
         self._transport = transport
         self._client: MoodleClient | None = None
         self._lock = asyncio.Lock()
+        self._extra: dict[int, dict[str, dict[str, Any]]] = {}  # abgegebene Dateien geöffneter Aufgaben
         self._live: OrderedDict[int, tuple[float, dict[str, Any], dict[str, dict[str, Any]]]] = OrderedDict()
         self._next_overview = 0.0
         self._next_courses = 0.0
@@ -590,7 +802,8 @@ class MoodleService:
             key = f"moodle_course_{course_id}"
             snap = self.db.get(key)
             started = int(time.time())
-            full_due = not snap or started - int(snap.get("fetched_ts") or 0) >= FULL_MINUTES * 60
+            full_due = (not snap or snap.get("v") != SNAPSHOT_VERSION
+                        or started - int(snap.get("fetched_ts") or 0) >= FULL_MINUTES * 60)
             if not force and not full_due and self._has("core_course_get_updates_since"):
                 updates = await self._call("core_course_get_updates_since", courseid=course_id,
                                            since=int(snap.get("checked_ts") or 0) - 60)
@@ -599,10 +812,9 @@ class MoodleService:
                     snap["checked_ts"] = started
                     self.db.set(key, snap)
                     return False
-            raw = await self._call("core_course_get_contents", courseid=course_id)
+            sections, files = await self._course_data(course_id)
             if course_id not in self.selected():
                 return False  # während des Abrufs abgewählt
-            sections, files = norm_contents(raw, course_id, self.base, self.tz)
             old_files: dict[str, dict[str, Any]] = (snap or {}).get("files") or {}
             folder = self.dir / str(course_id)
             merged: dict[str, dict[str, Any]] = {}
@@ -622,6 +834,7 @@ class MoodleService:
                 "checked_ts": started,
                 "fetched_at": now_iso(),
                 "fetched_ts": started,
+                "v": SNAPSHOT_VERSION,
             })
             if folder.exists():  # in Moodle entfernte Dateien auch aus dem Spiegel
                 for stale in folder.iterdir():
@@ -720,20 +933,13 @@ class MoodleService:
                 await self.sync_course(course_id, push=False, force=True, download=False)
                 self._spawn(self.mirror_pending(course_id))
                 snap = self.db.get(f"moodle_course_{course_id}") or {}
-            stored = {fid: (f.get("stored"), f.get("skip")) for fid, f in (snap.get("files") or {}).items()}
-            sections = [
-                {**s, "modules": [
-                    {**m, "files": [{**f, "stored": bool(stored.get(f["id"], (False,))[0]),
-                                     "skip": stored.get(f["id"], (False, None))[1]} for f in m["files"]]}
-                    for m in s["modules"]]}
-                for s in snap.get("sections") or []
-            ]
+            stored = snap.get("files") or {}
+            sections = [{**sec, "modules": _mark(sec["modules"], stored)} for sec in snap.get("sections") or []]
             return {"course": {**course, "selected": True}, "sections": sections,
                     "checked_at": snap.get("checked_at"), "fetched_at": snap.get("fetched_at")}
         cached = self._live.get(course_id)
         if cached is None or refresh or time.monotonic() - cached[0] > LIVE_CACHE_SECONDS:
-            raw = await self._call("core_course_get_contents", courseid=course_id)
-            sections, files = norm_contents(raw, course_id, self.base, self.tz)
+            sections, files = await self._course_data(course_id)
             cached = (time.monotonic(), {"sections": sections, "fetched_at": now_iso()}, files)
             self._live[course_id] = cached
             self._live.move_to_end(course_id)
@@ -756,6 +962,8 @@ class MoodleService:
             cached = self._live.get(course_id)
             info = cached[2].get(fid) if cached else None
         if info is None:
+            info = self._extra.get(course_id, {}).get(fid)
+        if info is None:
             # Nach einem Neustart ist der Kurs nicht mehr im Speicher: einmal neu laden
             await self.course(course_id, refresh=True)
             cached = self._live.get(course_id)
@@ -770,6 +978,165 @@ class MoodleService:
             if exc.kind == "auth":
                 await self._lost_login()
             raise
+
+    async def _course_data(self, course_id: int) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+        """Kursinhalt plus Texte der Seiten und Angaben der Aufgaben (je ein Aufruf für den ganzen Kurs)."""
+        raw = await self._call("core_course_get_contents", courseid=course_id)
+        kinds = {m.get("modname") for sec in raw if isinstance(sec, dict) for m in sec.get("modules") or []} \
+            if isinstance(raw, list) else set()
+        pages: dict[int, dict[str, Any]] = {}
+        assigns: dict[int, dict[str, Any]] = {}
+        try:
+            if "page" in kinds and self._has("mod_page_get_pages_by_courses"):
+                data = await self._call("mod_page_get_pages_by_courses", courseids=[course_id])
+                pages = {int(pg["coursemodule"]): pg for pg in (data or {}).get("pages") or []}
+            if "assign" in kinds and self._has("mod_assign_get_assignments"):
+                data = await self._call("mod_assign_get_assignments", courseids=[course_id])
+                assigns = {int(a["cmid"]): a for c in (data or {}).get("courses") or [] for a in c.get("assignments") or []}
+        except MoodleError as exc:
+            if exc.kind == "auth":
+                raise
+            log.info("Moodle: Zusatzangaben für Kurs %s fehlen: %s", course_id, exc)
+        return norm_contents(raw, course_id, self.base, self.tz, pages, assigns)
+
+    # ── Aufgaben und Abgabe ──────────────────────────────────────────
+
+    def _find_module(self, sections: list[dict[str, Any]], cmid: int) -> dict[str, Any] | None:
+        def walk(modules: list[dict[str, Any]]) -> dict[str, Any] | None:
+            for m in modules:
+                if m["id"] == cmid and m["type"] == "assign":
+                    return m
+                found = walk(m.get("modules") or [])
+                if found:
+                    return found
+            return None
+        for sec in sections:
+            found = walk(sec["modules"])
+            if found:
+                return found
+        return None
+
+    async def assignment(self, course_id: int, cmid: int) -> dict[str, Any]:
+        """Aufgabe mit Text, Material, eigener Abgabe und Bewertung."""
+        data = await self.course(course_id)
+        module = self._find_module(data["sections"], cmid)
+        if module is None or not module.get("assign"):
+            data = await self.course(course_id, refresh=True)
+            module = self._find_module(data["sections"], cmid)
+        if module is None or not module.get("assign"):
+            raise LookupError(cmid)
+        info = module["assign"]
+        status = await self._call("mod_assign_get_submission_status", assignid=info["id"])
+        last = (status or {}).get("lastattempt") or {}
+        submission = last.get("submission") or last.get("teamsubmission") or {}
+        files: list[dict[str, Any]] = []
+        text = ""
+        extra = self._extra.setdefault(course_id, {})
+        for plugin in submission.get("plugins") or []:
+            for area in plugin.get("fileareas") or []:
+                if area.get("area") != "submission_files":
+                    continue
+                for raw in area.get("files") or []:
+                    url = str(raw.get("fileurl") or "")
+                    if not url:
+                        continue
+                    fid = file_id(course_id, url)
+                    entry = {"id": fid, "name": plain_text(raw.get("filename"), 200), "size": int(raw.get("filesize") or 0),
+                             "mime": str(raw.get("mimetype") or "application/octet-stream")}
+                    extra[fid] = {**entry, "url": url, "module": module["name"]}
+                    files.append(entry)
+            for field in plugin.get("editorfields") or []:
+                if field.get("name") == "onlinetext":
+                    text = plain_text(field.get("text"), 20000)
+        feedback = (status or {}).get("feedback") or {}
+        comments = ""
+        for plugin in feedback.get("plugins") or []:
+            for field in plugin.get("editorfields") or []:
+                comments = "\n".join(t for t in (comments, plain_text(field.get("text"), 3000)) if t)
+        state = str(submission.get("status") or "new")
+        modified = _local(submission.get("timemodified"), self.tz) if state != "new" else None
+        extension = _local(last.get("extensionduedate"), self.tz)
+        return {
+            "course": data["course"],
+            "cmid": cmid,
+            "name": module["name"],
+            "text": module["text"],
+            "links": module["links"],
+            "files": module["files"],
+            "url": module["url"],
+            "assign": info,
+            "status": state,
+            "modified": modified.isoformat(timespec="minutes") if modified else None,
+            "submitted_files": files,
+            "submitted_text": text,
+            "can_edit": bool(last.get("canedit")),
+            "can_submit": bool(last.get("cansubmit")),
+            "locked": bool(last.get("locked")),
+            "grading": str(last.get("gradingstatus") or ""),
+            "grade": plain_text(feedback.get("gradefordisplay"), 200),
+            "feedback": comments,
+            "extension": extension.isoformat(timespec="minutes") if extension else None,
+        }
+
+    async def upload_draft(self, name: str, data: bytes, draft: int = 0) -> int:
+        if not self.connected:
+            raise MoodleError("Moodle ist nicht verbunden.", "auth")
+        name = " ".join(name.replace("/", "_").replace("\\", "_").split())[:200] or "Datei"
+        try:
+            return await self.client().upload(name, data, draft)
+        except MoodleError as exc:
+            if exc.kind == "auth":
+                await self._lost_login()
+            raise
+
+    async def submit(self, course_id: int, cmid: int, draft: int, keep: list[str], text: str | None,
+                     final: bool, accept: bool) -> dict[str, Any]:
+        """Abgabe speichern: neue Dateien liegen schon im Entwurf `draft`, behaltene alte Dateien kommen dazu.
+        Dateien, die nicht in `keep` stehen, sind danach aus der Abgabe entfernt."""
+        current = await self.assignment(course_id, cmid)
+        info = current["assign"]
+        if not current["can_edit"]:
+            raise MoodleError("Diese Abgabe lässt sich nicht mehr ändern.", "denied")
+        plugindata: dict[str, Any] = {}
+        if info["file_enabled"]:
+            keep_set = set(keep)
+            for f in current["submitted_files"]:
+                if f["id"] not in keep_set:
+                    continue
+                resp = await self.client().open_file(self._extra[course_id][f["id"]]["url"])
+                try:
+                    data = await resp.aread()
+                finally:
+                    await resp.aclose()
+                draft = await self.upload_draft(f["name"], data, draft)
+            if not draft and self._has("core_files_get_unused_draft_itemid"):
+                draft = int((await self._call("core_files_get_unused_draft_itemid")).get("itemid") or 0)
+            plugindata["files_filemanager"] = draft
+        if info["text_enabled"] and text is not None:
+            text_draft = 0
+            if self._has("core_files_get_unused_draft_itemid"):
+                text_draft = int((await self._call("core_files_get_unused_draft_itemid")).get("itemid") or 0)
+            body = "".join(f"<p>{html.escape(line)}</p>" for line in text.splitlines()) or ""
+            plugindata["onlinetext_editor"] = {"text": body, "format": 1, "itemid": text_draft}
+        if not plugindata:
+            raise MoodleError("Diese Aufgabe nimmt in der App keine Abgabe an.", "denied")
+        warnings = await self._call("mod_assign_save_submission", assignmentid=info["id"], plugindata=plugindata)
+        problems = [plain_text(w.get("message"), 300) for w in warnings or [] if isinstance(w, dict)]
+        if problems:
+            raise MoodleError("Moodle hat die Abgabe nicht angenommen: " + " ".join(problems), "denied")
+        if final and info["drafts"]:
+            if info["statement"] and not accept:
+                raise MoodleError("Bitte die Erklärung bestätigen.", "denied")
+            warnings = await self._call("mod_assign_submit_for_grading", assignmentid=info["id"],
+                                        acceptsubmissionstatement=bool(accept))
+            problems = [plain_text(w.get("message"), 300) for w in warnings or [] if isinstance(w, dict)]
+            if problems:
+                raise MoodleError("Gespeichert, aber nicht abgegeben: " + " ".join(problems), "denied")
+        try:
+            await self.refresh_overview(push=False)  # die Frist verschwindet aus der Liste
+        except MoodleError as exc:
+            log.info("Moodle: Fristen nach Abgabe nicht aktualisiert: %s", exc)
+        return await self.assignment(course_id, cmid)
 
     # ── Takt ─────────────────────────────────────────────────────────
 

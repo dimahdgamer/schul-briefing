@@ -24,6 +24,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import bell, bus, config, ical, own
 from .friends import FriendError
+from . import moodle as moodle_mod
 from .moodle import MoodleError
 from .scheduler import Scheduler
 from .schulmanager import SchulmanagerError
@@ -518,6 +519,52 @@ async def moodle_course(course_id: int, refresh: bool = False) -> dict[str, Any]
         return await service.moodle.course(course_id, refresh=refresh)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Kurs nicht gefunden") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+
+
+@app.get("/api/moodle/assign/{course_id}/{cmid}", dependencies=[Depends(require_auth)])
+async def moodle_assignment(course_id: int, cmid: int) -> dict[str, Any]:
+    try:
+        return await service.moodle.assignment(course_id, cmid)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Aufgabe nicht gefunden") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+
+
+@app.post("/api/moodle/assign/{course_id}/{cmid}/upload", dependencies=[Depends(require_auth)])
+async def moodle_upload(course_id: int, cmid: int, request: Request, name: str, draft: int = 0) -> dict[str, Any]:
+    """Eine Datei für die Abgabe (roher Inhalt im Body). Landet erst im Entwurf, abgegeben wird mit /submit."""
+    size = int(request.headers.get("content-length") or 0)
+    if size > moodle_mod.UPLOAD_CAP:
+        raise HTTPException(status_code=413, detail="Die Datei ist zu groß für die App (höchstens 95 MB).")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > moodle_mod.UPLOAD_CAP:
+            raise HTTPException(status_code=413, detail="Die Datei ist zu groß für die App (höchstens 95 MB).")
+    if not data:
+        raise HTTPException(status_code=400, detail="Die Datei ist leer.")
+    try:
+        service.moodle._known_course(course_id)
+        return {"draft": await service.moodle.upload_draft(name, bytes(data), max(0, draft))}
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Kurs nicht gefunden") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+
+
+@app.post("/api/moodle/assign/{course_id}/{cmid}/submit", dependencies=[Depends(require_auth)])
+async def moodle_submit(course_id: int, cmid: int, body: dict[str, Any]) -> dict[str, Any]:
+    keep = [str(k) for k in body.get("keep") or [] if re.fullmatch(r"[0-9a-f]{24}", str(k))]
+    text = body.get("text")
+    try:
+        return await service.moodle.submit(course_id, cmid, max(0, int(body.get("draft") or 0)), keep,
+                                           str(text)[:20000] if isinstance(text, str) else None,
+                                           bool(body.get("final", True)), bool(body.get("accept")))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Aufgabe nicht gefunden") from exc
     except MoodleError as exc:
         raise _moodle_error(exc) from exc
 
