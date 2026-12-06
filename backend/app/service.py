@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import bell, briefing, bus, fmt, normalize, own, stats
+from .moodle import MoodleService
 from .config import Config
 from .db import Database
 from .friends import Friends
@@ -76,6 +77,7 @@ class AppService:
                                 modules=modules, keep_raw=standalone)
         self.bus = bus.Bus(cfg.bus_api_url, cfg.tz, demo=cfg.demo)
         self.friends: Friends | None = Friends(cfg, self.db, self.pusher) if standalone else None
+        self.moodle = MoodleService(self.db, cfg.data_dir, cfg.moodle_url, cfg.tz, self.pusher)
         self._files: OrderedDict[tuple[str, str, str], str] = OrderedDict()  # Anhänge der zuletzt geöffneten Nachrichten
         self._storage_url: str | None = None
         self._sent: OrderedDict[tuple[str, str], dict[str, Any] | None] = OrderedDict()  # (Unterhaltung, request_id) -> Nachricht
@@ -526,9 +528,16 @@ class AppService:
         target = target or self.briefing_target(kind)
         summary = self.day(target)
         letters, messages = self.unread_counts()
-        push = briefing.build_push(kind, summary, today, letters, messages)
+        push = briefing.build_push(kind, summary, today, letters, messages, self.moodle_due(target))
         return {"kind": kind, "target": target.isoformat(), "push": push, "summary": summary,
                 "scheduled": self.briefing_time_for(target) if kind == "morning" else None}
+
+    def moodle_due(self, target: date) -> list[dict[str, Any]]:
+        """Moodle-Abgaben von jetzt bis zum Ende des Zieltags (für das Briefing)."""
+        if not self.moodle.connected:
+            return []
+        end = datetime.combine(target, datetime.max.time(), tzinfo=self.cfg.tz)
+        return self.moodle.due_between(self.now(), end)
 
     def briefing_skipped(self, day: date) -> bool:
         """An Tagen, an denen man komplett beurlaubt ist, gibt es kein Morgen-Briefing."""

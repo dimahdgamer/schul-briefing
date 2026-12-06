@@ -6,17 +6,19 @@ import * as heute from "./views/heute.js";
 import * as woche from "./views/woche.js";
 import * as aufgaben from "./views/aufgaben.js";
 import * as post from "./views/post.js";
+import * as moodle from "./views/moodle.js";
 import * as verlauf from "./views/verlauf.js";
 import * as einstellungen from "./views/einstellungen.js";
 import * as login from "./views/login.js";
 
-const ROUTES = { heute, woche, aufgaben, post, verlauf, einstellungen };
+const ROUTES = { heute, woche, aufgaben, moodle, post, verlauf, einstellungen };
 
 // Verlauf und Einstellungen sind keine Reiter: Sie sitzen als Symbole in der Kopfzeile (Handy) bzw. in der Seitenleiste
 const TABS = [
   ["heute", "Heute", "house"],
   ["woche", "Woche", "calendar-dots"],
   ["aufgaben", "Aufgaben", "notebook"],
+  ["moodle", "Moodle", "student"],
   ["post", "Post", "envelope-simple"],
 ];
 

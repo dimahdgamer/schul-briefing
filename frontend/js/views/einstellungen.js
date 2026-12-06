@@ -15,6 +15,7 @@ const NOTIFY = [
   ["notify_messages", "Nachrichten", "Neue Nachrichten im Messenger"],
   ["notify_calendar", "Termine", "Neue Einträge im Schulkalender"],
   ["notify_absences", "Fehlzeiten", "Neue Fehlzeiten im Klassenbuch, auch unentschuldigte"],
+  ["notify_moodle", "Moodle", "Neue Abgaben und neue Dateien in automatisch aktualisierten Kursen"],
 ];
 
 const REMINDER_DAYS = [1, 2, 3, 5, 7, 14];

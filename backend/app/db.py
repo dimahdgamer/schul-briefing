@@ -82,6 +82,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "notify_messages": True,
     "notify_calendar": True,
     "notify_absences": True,
+    "notify_moodle": True,
     # EVA-Vergleich: Name und EVA-Zahlen sind für andere sichtbar, die ebenfalls mitmachen
     "eva_compare": False,
     # Fächer mit Klausur. Leer: alle Klassenarbeiten aus Schulmanager zeigen. Sonst nur die dieser Fächer.

@@ -2424,3 +2424,60 @@ kbd {
     grid-row: 2;
   }
 }
+
+/* ── Moodle ──────────────────────────────────────────────────────── */
+
+.mdl-connect form {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.mdl-connect .input {
+  min-height: 46px;
+  font-size: 16px;
+}
+.mdl-connect .btn.primary {
+  min-height: 46px;
+  margin-top: 4px;
+}
+.mdl-pin {
+  flex: none;
+  color: var(--muted);
+}
+.mdl-pin[aria-pressed="true"] {
+  color: var(--violet);
+  background: var(--violet-bg);
+}
+.mdl-course-link,
+.mdl-file > a.row-main {
+  color: inherit;
+  text-decoration: none;
+}
+.mdl-course-link:hover .row-title,
+.mdl-file > a.row-main:hover .row-title {
+  text-decoration: underline;
+}
+.mdl-file .row-title {
+  overflow-wrap: anywhere;
+}
+.mdl-module-head {
+  padding-bottom: 0;
+}
+.mdl-module-head .row-title {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.mdl-label .row-text {
+  color: var(--text);
+}
+.mdl-course-title {
+  min-width: 0;
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+.mdl-foot {
+  margin-top: 24px;
+}
+.row .row-sub a {
+  color: inherit;
+}

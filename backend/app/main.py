@@ -13,16 +13,18 @@ import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import bell, bus, config, ical, own
 from .friends import FriendError
+from .moodle import MoodleError
 from .scheduler import Scheduler
 from .schulmanager import SchulmanagerError
 from .service import AppService, FileTooLarge, NotAllowed, SendRefused, TooManyMessages
@@ -58,6 +60,7 @@ async def lifespan(_app: FastAPI):
     await scheduler.stop()
     await service.sync.close()
     await owner.friends.close()
+    await owner.moodle.close()
 
 
 app = FastAPI(title="Schul-Briefing", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -439,6 +442,133 @@ def _shows_inline(mime: str, data: bytes) -> bool:
     if not starts or not data.startswith(starts):
         return False
     return mime != "image/webp" or data[8:12] == b"WEBP"
+
+
+# ── Moodle ───────────────────────────────────────────────────────────
+
+MOODLE_STATUS = {"auth": 401, "denied": 403, "missing": 404, "net": 502, "server": 502}
+
+
+def _moodle_error(exc: MoodleError) -> HTTPException:
+    # 401 würde die App abmelden: eine abgelaufene Moodle-Anmeldung ist 409
+    status = MOODLE_STATUS.get(exc.kind, 502)
+    return HTTPException(status_code=409 if status == 401 else status, detail=str(exc))
+
+
+def _moodle_overview() -> dict[str, Any]:
+    moodle = service.moodle
+    return {
+        "today": service.today().isoformat(),
+        "now": service.now().isoformat(timespec="minutes"),
+        "status": moodle.status(),
+        "deadlines": moodle.deadlines(),
+        "courses": moodle.courses(),
+    }
+
+
+@app.get("/api/moodle", dependencies=[Depends(require_auth)])
+async def moodle_overview() -> dict[str, Any]:
+    return _moodle_overview()
+
+
+@app.post("/api/moodle/connect", dependencies=[Depends(require_auth)])
+async def moodle_connect(body: dict[str, Any]) -> dict[str, Any]:
+    try:
+        await service.moodle.connect(str(body.get("username") or ""), str(body.get("password") or ""))
+    except MoodleError as exc:
+        raise HTTPException(status_code=400 if exc.kind in ("auth", "denied") else 502, detail=str(exc)) from exc
+    return _moodle_overview()
+
+
+@app.post("/api/moodle/disconnect", dependencies=[Depends(require_auth)])
+async def moodle_disconnect() -> dict[str, Any]:
+    await service.moodle.disconnect()
+    return _moodle_overview()
+
+
+@app.post("/api/moodle/refresh", dependencies=[Depends(require_auth)])
+async def moodle_refresh() -> dict[str, Any]:
+    wait = service.moodle.pause_left("all")
+    if wait:
+        raise HTTPException(status_code=429, detail=f"Gerade erst aktualisiert. Bitte {wait} Sekunden warten.")
+    try:
+        await service.moodle.refresh_now()
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+    return _moodle_overview()
+
+
+@app.put("/api/moodle/courses/{course_id}", dependencies=[Depends(require_auth)])
+async def moodle_select(course_id: int, body: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return await service.moodle.set_selected(course_id, bool(body.get("selected")))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Kurs nicht gefunden") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+
+
+@app.get("/api/moodle/courses/{course_id}", dependencies=[Depends(require_auth)])
+async def moodle_course(course_id: int, refresh: bool = False) -> dict[str, Any]:
+    if refresh:
+        wait = service.moodle.pause_left(f"course-{course_id}")
+        if wait:
+            raise HTTPException(status_code=429, detail=f"Gerade erst aktualisiert. Bitte {wait} Sekunden warten.")
+    try:
+        return await service.moodle.course(course_id, refresh=refresh)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Kurs nicht gefunden") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+
+
+@app.get("/api/moodle/files/{course_id}/{file_id}", dependencies=[Depends(require_auth)])
+async def moodle_file(course_id: int, file_id: str, download: bool = False) -> Response:
+    """Datei aus Moodle: gespiegelt aus dem Speicher, sonst direkt durchgereicht. PDFs und Bilder zum Ansehen,
+    alles andere (HTML, SVG, Office, …) nur zum Speichern, damit nichts davon im Kontext der App läuft."""
+    if not re.fullmatch(r"[0-9a-f]{24}", file_id):
+        raise HTTPException(status_code=400, detail="Ungültige Angabe")
+    try:
+        info, source = await service.moodle.file(course_id, file_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Datei nicht gefunden. Bitte den Kurs neu laden.") from exc
+    except MoodleError as exc:
+        raise _moodle_error(exc) from exc
+    mime = str(info.get("mime") or "application/octet-stream")
+    if isinstance(source, Path):
+        with source.open("rb") as fh:
+            head = fh.read(16)
+    else:
+        head = b""
+        chunks = source.aiter_bytes(64 * 1024)
+        try:
+            head = await chunks.__anext__()
+        except StopAsyncIteration:
+            pass
+    inline = not download and _shows_inline(mime, head)
+    headers = {
+        "Content-Disposition": f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{quote(info['name'], safe='')}",
+        "Cache-Control": "private, no-store",
+    }
+    if inline and mime.startswith("image/"):
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    media_type = mime if inline else "application/octet-stream"
+    if isinstance(source, Path):
+        return FileResponse(source, media_type=media_type, headers=headers)
+
+    async def body():
+        try:
+            if head:
+                yield head
+            async for chunk in chunks:
+                yield chunk
+        finally:
+            await source.aclose()
+
+    length = source.headers.get("content-length")
+    if length and length.isdigit():
+        headers["Content-Length"] = length
+    return StreamingResponse(body(), media_type=media_type, headers=headers)
 
 
 @app.get("/api/thread/{subscription_id}/file/{message_id}/{attachment_id}", dependencies=[Depends(require_owner)])

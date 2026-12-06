@@ -143,6 +143,7 @@ def build_push(
     today: date,
     unread_letters: int,
     unread_messages: int,
+    moodle: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
     """Kurztext für die Push-Benachrichtigung (Titel + max. ~6 Zeilen)."""
     day = fmt.parse(summary["date"])
@@ -210,6 +211,15 @@ def build_push(
     if later_exams:
         e = later_exams[0]
         lines.append(f"Nächste {e['type']}: {e['subject']} {fmt.in_days(e['date'], day)}")
+
+    if moodle:
+        first = moodle[0]
+        when = fmt.relative_day(first["date"], today)
+        when = when.lower() if when in ("Heute", "Morgen", "Übermorgen") else when
+        line = f"Moodle: {first['name']} ({first['course']}) bis {when} {first['time']}"
+        if len(moodle) > 1:
+            line += f" + {fmt.plural(len(moodle) - 1, 'weitere Abgabe', 'weitere Abgaben')}"
+        lines.append(_shorten(line, 110))
 
     for ev in summary["events"][:2]:
         lines.append(f"Termin: {ev['title']}")

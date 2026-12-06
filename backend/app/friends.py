@@ -213,6 +213,7 @@ class Friends:
         service = self._services.pop(friend_id, None)
         if service:
             await service.sync.close()
+            await service.app.moodle.close()
             service.db.close()
 
     def view(self, entry: dict[str, Any]) -> dict[str, Any]:
@@ -484,6 +485,7 @@ class Friends:
         for key in ("absences_raw", "absences_fetch", "disabled_modules"):
             service.db.delete(key)
         service.db.update_settings({key: False for key in _notify_keys()})
+        await service.app.moodle.disconnect()  # Moodle gibt es nur mit Oberfläche: Token und Spiegel weg
 
     def reset_access(self, friend_id: str) -> None:
         """Besitzer setzt den Zugang eines vergessenen Passworts zurück: Passwort weg, neuer Code auf der Seite des Freundes,

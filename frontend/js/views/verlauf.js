@@ -12,6 +12,7 @@ const CATEGORY = {
   calendar: ["calendar-dots", "green", "Termin"],
   briefing: ["sun-horizon", "", "Briefing"],
   bus: ["bell-simple", "yellow", "Bus"],
+  moodle: ["student", "violet", "Moodle"],
   reminder: ["bell-ringing", "red", "Erinnerung"],
   system: ["warning-circle", "red", "System"],
 };

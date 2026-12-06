@@ -103,6 +103,13 @@ class Scheduler:
             except Exception:  # noqa: BLE001 - der Bus darf den Rest des Ticks nie aufhalten
                 log.exception("Bus-Überwachung fehlgeschlagen")
 
+        # Moodle: eigener Rhythmus im Hintergrund, Fehler halten den Takt nie auf
+        try:
+            in_window = _minutes(settings["poll_start"]) <= now_min <= _minutes(settings["poll_end"])
+            app.moodle.tick(school_day, in_window, first_in=first_poll_in + 45)
+        except Exception:  # noqa: BLE001
+            log.exception("Moodle-Takt fehlgeschlagen")
+
         # Morgen-Briefing (nur an Schultagen, nicht wenn man komplett beurlaubt ist)
         briefing_at = app.briefing_time_for(today)["time"]
         if settings["briefing_enabled"] and school_day and self._due(

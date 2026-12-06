@@ -29,6 +29,7 @@ class Config:
     demo: bool
     subdivision: str
     bus_api_url: str = ""
+    moodle_url: str = ""
 
     @property
     def https(self) -> bool:
@@ -77,4 +78,5 @@ def load() -> Config:
         demo=demo,
         subdivision=os.environ.get("HOLIDAY_SUBDIVISION", "DE-NW"),
         bus_api_url=os.environ.get("BUS_API_URL", "").strip(),
+        moodle_url=os.environ.get("MOODLE_URL", "").strip().rstrip("/"),
     )
