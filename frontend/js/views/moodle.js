@@ -381,7 +381,10 @@ function wireAssign(main, a, ctx) {
           method: "POST", credentials: "same-origin", body: file,
         });
         const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.detail || `Hochladen fehlgeschlagen (${response.status})`);
+        if (!response.ok) {
+          const tooBig = response.status === 413 ? `${file.name} ist zu groß zum Hochladen.` : "";
+          throw new Error(body.detail || tooBig || `Hochladen fehlgeschlagen (${response.status})`);
+        }
         draft = body.draft;
       }
       primary.textContent = "Gebe ab …";
