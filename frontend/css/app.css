@@ -2520,19 +2520,32 @@ kbd {
 .mdl-more summary {
   margin-top: 6px;
 }
+/* Verschachtelte Rundungen: innen = außen − Rahmen − Abstand, nie unter die Hälfte von außen.
+   Liste 12 px, Rahmen 1 px, Zeilenabstand 14 px: 12 − 1 − 14 < 6, also 6 px für Symbole und Knöpfe in Zeilen.
+   Unterabschnitt mit 4 px Abstand: 12 − 1 − 4 = 7 px. Darin wieder Zeilen mit 14 px: 7 − 1 − 14 < 3,5, also 4 px. */
+.mdl-view .list .row-icon,
+.mdl-view .list .icon-btn {
+  border-radius: 6px;
+}
 .mdl-sub {
   list-style: none;
-  padding: 10px 16px 4px;
+  padding: 4px;
 }
 .mdl-sub > details > summary {
+  padding: 10px 12px;
   color: var(--ink);
-  font-weight: 600;
   font-size: 14.5px;
-  padding: 4px 0 8px;
+  font-weight: 600;
+}
+.mdl-sub > details > .muted {
+  margin: 0 12px 8px;
 }
 .mdl-sub .list {
-  margin-left: 4px;
-  border-left: 2px solid var(--border);
+  border-radius: 7px;
+}
+.mdl-view .mdl-sub .list .row-icon,
+.mdl-view .mdl-sub .list .icon-btn {
+  border-radius: 4px;
 }
 .mdl-summary .mdl-text {
   color: var(--muted);

@@ -420,6 +420,9 @@ async function togglePin(button, ctx) {
 }
 
 export async function render(main, params, ctx) {
+  const show = (html) => {
+    main.innerHTML = `<div class="mdl-view">${html}</div>`;
+  };
   const courseId = /^\d+$/.test(params.course || "") ? params.course : null;
   const cmid = courseId && /^\d+$/.test(params.assign || "") ? params.assign : null;
   main.innerHTML = skeleton(5);
@@ -440,23 +443,23 @@ export async function render(main, params, ctx) {
 
   const status = data.status;
   if (!status.available) {
-    main.innerHTML = `<header class="page-head reveal"><h1 class="page-title">Moodle</h1></header>
-      <div class="empty reveal"><span class="serif">Nicht eingerichtet</span>Für diese App ist kein Moodle hinterlegt (MOODLE_URL in der .env).</div>`;
+    show(`<header class="page-head reveal"><h1 class="page-title">Moodle</h1></header>
+      <div class="empty reveal"><span class="serif">Nicht eingerichtet</span>Für diese App ist kein Moodle hinterlegt (MOODLE_URL in der .env).</div>`);
     return;
   }
   if (!status.connected || status.needs_login) {
-    main.innerHTML = connectView(status);
+    show(connectView(status));
     wireConnect(main, ctx);
     return;
   }
 
   if (data.assign) {
-    main.innerHTML = assignView(data.assign, data.today);
+    show(assignView(data.assign, data.today));
     wireAssign(main, data.assign, ctx);
     return;
   }
   if (data.detail) {
-    main.innerHTML = courseView(data.detail);
+    show(courseView(data.detail));
     main.querySelector("[data-action=refresh-course]")?.addEventListener("click", async (event) => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -473,7 +476,7 @@ export async function render(main, params, ctx) {
   } else {
     const tab = TABS.some(([key]) => key === params.tab) ? params.tab : "fristen";
     const count = (key) => (key === "fristen" && data.deadlines.length ? `<span class="tab-count">${data.deadlines.length}</span>` : "");
-    main.innerHTML = `
+    show(`
       <header class="page-head reveal">
         <h1 class="page-title">Moodle</h1>
         <button class="btn small" data-action="refresh">${icon("arrows-clockwise", "sm")} Aktualisieren</button>
@@ -482,7 +485,7 @@ export async function render(main, params, ctx) {
         ${TABS.map(([key, label]) => `<a href="#/moodle${key === "fristen" ? "" : query({ tab: key })}" ${tab === key ? 'aria-current="page"' : ""}>${label}${count(key)}</a>`).join("")}
       </nav>
       <div id="list">${tab === "kurse" ? coursesView(data) : deadlinesView(data)}</div>
-      ${tab === "kurse" ? footer(status) : ""}`;
+      ${tab === "kurse" ? footer(status) : ""}`);
     main.querySelector("[data-action=refresh]")?.addEventListener("click", async (event) => {
       event.currentTarget.disabled = true;
       try {
