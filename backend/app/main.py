@@ -767,6 +767,25 @@ async def push_unsubscribe(body: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True}
 
 
+@app.post("/api/push/fcm/register", dependencies=[Depends(require_auth)])
+async def push_fcm_register(body: dict[str, Any]) -> dict[str, Any]:
+    # The Android app sends its FCM token. It goes to the account of this session (owner or friend).
+    try:
+        service.pusher.fcm.register(body.get("token"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "enabled": service.pusher.fcm.enabled}
+
+
+@app.post("/api/push/fcm/unregister", dependencies=[Depends(require_auth)])
+async def push_fcm_unregister(body: dict[str, Any]) -> dict[str, Any]:
+    try:
+        service.pusher.fcm.unregister(body.get("token"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True}
+
+
 @app.post("/api/push/test", dependencies=[Depends(require_auth)])
 async def push_test() -> dict[str, Any]:
     delivered = await service.pusher.send(

@@ -51,7 +51,7 @@ backend/app/
   scheduler.py      minütlicher Taktgeber (Abruf, Briefing, Erinnerungen)
   holidays.py       Ferien/Feiertage NRW
   bell.py           Stundenraster der Schule (Uhrzeiten je Stunde)
-  push.py           Web Push (VAPID-Schlüssel werden beim ersten Start erzeugt)
+  push.py           Web Push (VAPID-Schlüssel werden beim ersten Start erzeugt) und FCM für die Android-App
   ical.py           Kalender-Feed
   demo.py           Testdaten (DEMO_MODE=1)
   main.py           FastAPI, liefert auch das Frontend aus
@@ -244,6 +244,27 @@ App fehlt noch. Läuft sie, steht dort `{"ok":true,…}`. Danach
   Die App **vom Home-Bildschirm** starten und dort Benachrichtigungen aktivieren.
   Im normalen Safari-Tab geht Web Push auf dem iPhone nicht.
 - Danach *Testnachricht senden*. Jedes Gerät muss einmal aktiviert werden.
+
+#### Push für die Android-App (FCM, optional)
+
+Die native Android-App bekommt ihre Meldungen über Firebase Cloud Messaging, die
+PWA (z. B. auf dem iPhone) weiter über Web Push. Beide Wege laufen nebeneinander.
+Dafür braucht der Server den Schlüssel eines Firebase-Service-Accounts:
+
+1. In der Firebase-Konsole: *Projekteinstellungen → Dienstkonten → Neuen privaten
+   Schlüssel generieren*. Es kommt eine JSON-Datei.
+2. Die Datei auf den Pi nach `~/schul-briefing/data/fcm-service-account.json` kopieren.
+   Der Container läuft als Nutzer mit der UID 1000, die Datei muss für ihn lesbar sein:
+   `chmod 600` und Besitzer UID 1000.
+3. In `.env` eintragen: `FCM_SERVICE_ACCOUNT=/data/fcm-service-account.json`
+   (im Container heißt `data/` einfach `/data`).
+4. `cd ~/schul-briefing && docker compose up -d`. Ein bloßes `restart` liest die `.env`
+   nicht neu ein.
+
+Ohne die Variable oder ohne die Datei bleibt FCM still aus, Web Push läuft normal.
+Die App meldet ihr Token mit `POST /api/push/fcm/register` an und vor dem Abmelden mit
+`POST /api/push/fcm/unregister` wieder ab. Tokens, die Firebase als ungültig meldet,
+löscht der Server selbst.
 
 ### Später: Änderungen und Updates
 

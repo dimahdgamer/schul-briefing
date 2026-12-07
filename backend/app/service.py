@@ -19,7 +19,7 @@ from .config import Config
 from .db import Database
 from .friends import Friends
 from .holidays import SchoolCalendar
-from .push import Pusher
+from .push import FcmSender, MultiPusher, Pusher
 from .schulmanager import USER_AGENT, RpcCall, SchulmanagerError
 from .sync import LESSON_LOG_KEY, MODULES, SyncService
 
@@ -72,7 +72,8 @@ class AppService:
         self.cfg = cfg
         self.db = Database(cfg.data_dir / "schule.db")
         self.calendar = SchoolCalendar(self.db, cfg.subdivision)
-        self.pusher = Pusher(self.db, cfg.data_dir, cfg.vapid_subject)
+        self.pusher = MultiPusher(Pusher(self.db, cfg.data_dir, cfg.vapid_subject),
+                                  FcmSender(self.db, cfg.fcm_service_account))
         self.sync = SyncService(cfg, self.db, self.calendar, sync_pusher or self.pusher,
                                 modules=modules, keep_raw=standalone)
         self.bus = bus.Bus(cfg.bus_api_url, cfg.tz, demo=cfg.demo)

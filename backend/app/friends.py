@@ -35,7 +35,7 @@ from . import ical, normalize, own
 from .config import Config
 from .db import DEFAULT_SETTINGS, Database, now_iso
 from .holidays import SchoolCalendar
-from .push import Pusher
+from .push import MultiPusher
 from .schulmanager import LoginError, SchulmanagerClient, SchulmanagerError
 from .sync import SyncService
 
@@ -89,7 +89,7 @@ class Vault:
 class ForwardPusher:
     """Leitet Fehlermeldungen eines Freundes an den Besitzer weiter, mit dem Namen davor."""
 
-    def __init__(self, pusher: Pusher, label: str) -> None:
+    def __init__(self, pusher: MultiPusher, label: str) -> None:
         self.pusher = pusher
         self.label = label
 
@@ -104,7 +104,7 @@ def _notify_keys() -> list[str]:
 class FriendService:
     """Konto eines Freundes: eigene Datenbank, eigener Abruf, bei Oberfläche eine vollständige App."""
 
-    def __init__(self, cfg: Config, entry: dict[str, Any], vault: Vault, pusher: Pusher,
+    def __init__(self, cfg: Config, entry: dict[str, Any], vault: Vault, pusher: MultiPusher,
                  session: dict[str, Any] | None = None) -> None:
         from .service import AppService  # erst hier: service.py importiert dieses Modul
 
@@ -154,7 +154,7 @@ class FriendService:
 
 
 class Friends:
-    def __init__(self, cfg: Config, db: Database, pusher: Pusher) -> None:
+    def __init__(self, cfg: Config, db: Database, pusher: MultiPusher) -> None:
         self.cfg = cfg
         self.db = db
         self.pusher = pusher
@@ -482,6 +482,7 @@ class Friends:
         marks = ",".join("?" for _ in FETCHED_BY_UI)
         service.db.execute(f"DELETE FROM snapshots WHERE module IN ({marks})", FETCHED_BY_UI)
         service.db.execute("DELETE FROM push_subscriptions")
+        service.db.execute("DELETE FROM fcm_tokens")
         for key in ("absences_raw", "absences_fetch", "disabled_modules"):
             service.db.delete(key)
         service.db.update_settings({key: False for key in _notify_keys()})

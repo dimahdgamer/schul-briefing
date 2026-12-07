@@ -30,6 +30,8 @@ class Config:
     subdivision: str
     bus_api_url: str = ""
     moodle_url: str = ""
+    # Google service-account JSON for FCM (Android app). Empty: the FCM channel is off.
+    fcm_service_account: str = ""
 
     @property
     def https(self) -> bool:
@@ -79,4 +81,14 @@ def load() -> Config:
         subdivision=os.environ.get("HOLIDAY_SUBDIVISION", "DE-NW"),
         bus_api_url=os.environ.get("BUS_API_URL", "").strip(),
         moodle_url=os.environ.get("MOODLE_URL", "").strip().rstrip("/"),
+        fcm_service_account=_fcm_path(data_dir),
     )
+
+
+def _fcm_path(data_dir: Path) -> str:
+    """Path of the FCM service-account file. A relative path starts at the owner's data directory."""
+    value = os.environ.get("FCM_SERVICE_ACCOUNT", "").strip()
+    if not value:
+        return ""
+    path = Path(value)
+    return str(path if path.is_absolute() else (data_dir / path).resolve())

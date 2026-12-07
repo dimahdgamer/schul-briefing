@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
     last_success TEXT,
     failures     INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS fcm_tokens (
+    token        TEXT PRIMARY KEY,
+    created_at   TEXT NOT NULL,
+    last_success TEXT,
+    failures     INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS homework_done (
     id      TEXT PRIMARY KEY,
     done_at TEXT NOT NULL
