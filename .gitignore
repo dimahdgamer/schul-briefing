@@ -7,3 +7,11 @@ __pycache__/
 backend/.venv/
 # graphify Wissensgraph (lokal erzeugt)
 graphify-out/
+# Android app (android/)
+android/local.properties
+android/app/google-services.json
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/.idea/
+*.iml

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Schule</string>
+    <string name="shortcut_woche">Woche</string>
+    <string name="shortcut_aufgaben">Aufgaben</string>
+    <string name="shortcut_post">Post</string>
+</resources>
