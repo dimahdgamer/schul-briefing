@@ -86,6 +86,8 @@ class SettingsStore(initial: JsonObject, next: NextBriefing?) {
         timer?.cancel()
         timer = AppContainer.scope.launch {
             delay(DEBOUNCE_MS)
+            // From here on a cancel() must not stop the running PUT (main thread, so no race).
+            timer = null
             send()
         }
     }
