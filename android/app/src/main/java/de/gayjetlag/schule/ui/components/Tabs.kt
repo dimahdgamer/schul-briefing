@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,12 +14,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import de.gayjetlag.schule.ui.theme.Motion
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -39,9 +46,8 @@ data class TabItem(val key: String, val label: String, val count: Int = 0)
 /**
  * .tabs: text tabs with a 2dp ink underline under the active one, horizontally scrollable,
  * bottom border 1dp. bleed = reach 16dp into the page padding on both sides (phones).
- * The active tab scrolls into view.
+ * The row scrolls so that the active tab sits in the middle, as far as the row can scroll.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UnderlineTabs(
     items: List<TabItem>,
@@ -52,8 +58,19 @@ fun UnderlineTabs(
 ) {
     val c = SchulTheme.colors
     val t = SchulTheme.type
-    val requesters = remember(items) { items.associate { it.key to BringIntoViewRequester() } }
-    LaunchedEffect(selected) { requesters[selected]?.bringIntoView() }
+    val scroll = rememberScrollState()
+    // Position (x in the row content) and width of each tab, in px.
+    val spots = remember { mutableStateMapOf<String, Pair<Int, Int>>() }
+    val bleedPx = with(LocalDensity.current) { bleed.roundToPx() }
+    val first = remember { booleanArrayOf(true) }
+    val reduced = SchulTheme.reducedMotion
+    LaunchedEffect(selected) {
+        val (x, w) = snapshotFlow { spots[selected]?.takeIf { scroll.viewportSize > 0 } }.filterNotNull().first()
+        val target = (bleedPx + x + w / 2 - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue)
+        if (first[0] || reduced) scroll.scrollTo(target)
+        else scroll.animateScrollTo(target, tween(Motion.TAB_INDICATOR, easing = Motion.ease))
+        first[0] = false
+    }
     Box(
         modifier
             .padding(bottom = 18.dp)
@@ -63,7 +80,7 @@ fun UnderlineTabs(
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(c.border))
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = bleed),
+            Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = bleed),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items.forEach { item ->
@@ -71,7 +88,7 @@ fun UnderlineTabs(
                 // The tab is 1dp taller than the CSS link: that row is the bottom border, the bar covers it.
                 Box(
                     Modifier
-                        .bringIntoViewRequester(requesters.getValue(item.key))
+                        .onPlaced { spots[item.key] = it.positionInParent().x.roundToInt() to it.size.width }
                         .tap(role = Role.Tab) { onSelect(item.key) }
                         .semantics { this.selected = on; role = Role.Tab }
                         .drawWithContent {

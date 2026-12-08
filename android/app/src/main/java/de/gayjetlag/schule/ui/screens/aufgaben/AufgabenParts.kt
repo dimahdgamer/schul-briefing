@@ -16,6 +16,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,9 +60,17 @@ import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.theme.SchulTheme
 
+/** Head actions of each tab. AufgabenScreen draws the head and the tabs once and puts these actions in it. */
+internal class AufgabenChrome {
+    val actions = mutableStateMapOf<String, (@Composable RowScope.() -> Unit)?>()
+}
+
+internal val LocalAufgabenChrome = staticCompositionLocalOf<AufgabenChrome?> { null }
+
 /**
- * Page head, tabs and the tab body. The web replaces all of it with the skeleton while it loads.
- * A tab switch replaces the history entry.
+ * Body of a tab. In AufgabenScreen the head and the tabs stay on the page when the tab changes,
+ * so the frame only gives its head actions to the page and draws the content.
+ * Without AufgabenScreen it draws head, tabs and content itself.
  */
 @Composable
 internal fun AufgabenFrame(
@@ -68,16 +79,28 @@ internal fun AufgabenFrame(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val chrome = LocalAufgabenChrome.current
+    if (chrome != null) {
+        SideEffect { chrome.actions[tab] = actions }
+        Column(Modifier.fillMaxWidth(), content = content)
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         AufgabenHead(Modifier.reveal(0), actions)
-        UnderlineTabs(
-            TABS.map { TabItem(it, TAB_LABELS.getValue(it)) },
-            selected = tab,
-            onSelect = { if (it != tab) nav.navigate(tabHash(it), replace = true) },
-            modifier = Modifier.reveal(0),
-        )
+        AufgabenTabs(tab, { if (it != tab) nav.navigate(tabHash(it), replace = true) }, Modifier.reveal(0))
         content()
     }
+}
+
+/** The tab row of Aufgaben. */
+@Composable
+internal fun AufgabenTabs(tab: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    UnderlineTabs(
+        TABS.map { TabItem(it, TAB_LABELS.getValue(it)) },
+        selected = tab,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -85,7 +108,7 @@ internal fun AufgabenFrame(
  * and the actions get the rest, so that long button labels wrap as on the web.
  */
 @Composable
-private fun AufgabenHead(modifier: Modifier, actions: (@Composable RowScope.() -> Unit)?) {
+internal fun AufgabenHead(modifier: Modifier, actions: (@Composable RowScope.() -> Unit)?) {
     val c = SchulTheme.colors
     Row(
         modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp, bottom = 14.dp),
