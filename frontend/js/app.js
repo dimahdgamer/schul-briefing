@@ -47,7 +47,7 @@ function shell() {
   const sideLinks = tabs.map(
     ([key, label, ic]) => `<a class="side-link" href="#/${key}" data-route="${key}">${icon(ic)}<span>${label}</span></a>`
   ).join("");
-  const brand = `<a class="brand" href="#/heute" aria-label="Schule, zur Startseite">${logo(30)}<span class="brand-name">Schule</span></a>`;
+  const brand = `<a class="brand" href="#/heute" aria-label="Schule, zur Startseite">${logo(30)}</a>`;
   root.innerHTML = `
     <a class="skip-link" href="#main" data-skip>Zum Inhalt springen</a>
     <div class="app">

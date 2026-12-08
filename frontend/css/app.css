@@ -282,11 +282,6 @@ svg.icon.lg {
 .logo .hit {
   fill: #e8b349;
 }
-.brand-name {
-  font-family: var(--font-serif);
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
 
 .topbar-actions {
   display: flex;

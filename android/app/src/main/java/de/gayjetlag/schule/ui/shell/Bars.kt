@@ -90,7 +90,6 @@ fun TopBar(nav: AppNavigator, current: Route?, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Logo(30.dp)
-            Text("Schule", style = SchulTheme.type.brandName, color = c.ink)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(
