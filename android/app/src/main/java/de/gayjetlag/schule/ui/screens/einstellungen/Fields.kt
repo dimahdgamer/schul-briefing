@@ -146,6 +146,23 @@ fun SettingRow(label: String, help: String? = null, control: @Composable () -> U
     }, right = control)
 }
 
+/**
+ * .field.wrap: label and a wide control (such as Segmented). If the row is too
+ * narrow, the control moves below the label instead of squeezing it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WrapSettingRow(label: String, control: @Composable () -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        FieldLabel(label, Modifier.align(Alignment.CenterVertically).padding(end = 16.dp))
+        control()
+    }
+}
+
 /** Toggle row bound to a boolean setting. */
 @Composable
 fun ToggleRow(store: SettingsStore, key: String, checked: Boolean, label: String, help: String? = null, a11y: String = label) {

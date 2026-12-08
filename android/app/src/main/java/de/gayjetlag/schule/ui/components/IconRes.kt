@@ -39,4 +39,5 @@ val IconRes: Map<String, Int> = mapOf(
     "student" to R.drawable.ic_student,
     "eye" to R.drawable.ic_eye,
     "eye-slash" to R.drawable.ic_eye_slash,
+    "plus" to R.drawable.ic_plus,
 )

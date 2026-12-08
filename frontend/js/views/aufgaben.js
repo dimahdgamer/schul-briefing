@@ -431,9 +431,9 @@ export async function render(main, params, ctx) {
   const hideDone = readPref("hideDone", false);
   const onlyUnexcused = readPref("onlyUnexcused", false);
   const actions = {
-    hausaufgaben: `<span class="head-actions"><button class="btn small" data-action="add-hw">+ Eintragen</button><button class="btn ghost small" data-action="toggle-done" aria-pressed="${hideDone}">${hideDone ? "Erledigte zeigen" : "Erledigte ausblenden"}</button></span>`,
-    klausuren: `<button class="btn small" data-action="add-exam">+ Eintragen</button>`,
-    beurlaubung: `<button class="btn small" data-action="add-leave">+ Eintragen</button>`,
+    hausaufgaben: `<span class="head-actions"><button type="button" class="icon-btn framed" data-action="add-hw" aria-label="Hausaufgabe eintragen" title="Hausaufgabe eintragen">${icon("plus")}</button><button type="button" class="icon-btn framed" data-action="toggle-done" aria-pressed="${hideDone}" aria-label="${hideDone ? "Erledigte zeigen" : "Erledigte ausblenden"}" title="${hideDone ? "Erledigte zeigen" : "Erledigte ausblenden"}">${icon(hideDone ? "eye" : "eye-slash")}</button></span>`,
+    klausuren: `<button type="button" class="icon-btn framed" data-action="add-exam" aria-label="Klausur eintragen" title="Klausur eintragen">${icon("plus")}</button>`,
+    beurlaubung: `<button type="button" class="icon-btn framed" data-action="add-leave" aria-label="Beurlaubung eintragen" title="Beurlaubung eintragen">${icon("plus")}</button>`,
     fehlzeiten: data.available && data.has_list
       ? `<div class="segmented" role="group" aria-label="Anzeige">
           <button type="button" data-filter="all" aria-pressed="${!onlyUnexcused}">Alle</button>
@@ -451,7 +451,7 @@ export async function render(main, params, ctx) {
   main.innerHTML = `
     <header class="page-head reveal">
       <h1 class="page-title">Aufgaben</h1>
-      ${actions[tab]}
+      ${actions[tab] ?? ""}
     </header>
     <nav class="tabs reveal" aria-label="Ansicht">
       ${TABS.map((t) => `<a href="#/aufgaben${t === "hausaufgaben" ? "" : query({ tab: t })}" ${tab === t ? 'aria-current="page"' : ""}>${LABELS[t]}</a>`).join("")}

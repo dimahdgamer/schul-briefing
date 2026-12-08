@@ -70,7 +70,7 @@ fun BriefingGroup(store: SettingsStore, bell: List<BellHour>) {
     GroupBody {
         FieldCard {
             ToggleRow(store, "briefing_enabled", s.briefing_enabled, "Briefing am Morgen", "Nur an Schultagen")
-            SettingRow("Uhrzeit") {
+            WrapSettingRow("Uhrzeit") {
                 Segmented(
                     listOf("auto" to "Nach erster Stunde", "fixed" to "Fest"),
                     if (auto) "auto" else "fixed",

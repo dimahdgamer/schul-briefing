@@ -138,7 +138,7 @@ fun footerLines(s: MoodleStatus, now: Instant = Instant.now()): List<String> = l
 
 fun courseStateLine(selected: Boolean, checkedAt: String?, now: Instant = Instant.now()): String =
     (if (selected) "Wird automatisch aktualisiert, Dateien sind offline gespeichert."
-    else "Nicht ausgewählt: Dateien kommen beim Antippen direkt aus Moodle.") + " Stand ${timeAgo(checkedAt, now)}."
+    else "Nicht ausgewählt: Dateien kommen beim Antippen direkt aus Moodle.") + " Stand ${timeAgo(checkedAt, now).removeSuffix(".")}."
 
 // ── Kursinhalt ───────────────────────────────────────────────────────
 

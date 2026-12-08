@@ -271,7 +271,7 @@ function courseView(data) {
         ${pinButton(c)}
       </span>
     </header>
-    <p class="muted reveal">${c.selected ? "Wird automatisch aktualisiert, Dateien sind offline gespeichert." : "Nicht ausgewählt: Dateien kommen beim Antippen direkt aus Moodle."} Stand ${esc(timeAgo(data.checked_at))}.</p>
+    <p class="muted reveal">${c.selected ? "Wird automatisch aktualisiert, Dateien sind offline gespeichert." : "Nicht ausgewählt: Dateien kommen beim Antippen direkt aus Moodle."} Stand ${esc(timeAgo(data.checked_at).replace(/\.?$/, "."))}</p>
     ${sectionsHtml(c.id, data.sections) || `<div class="empty"><span class="serif">Leer</span>In diesem Kurs ist nichts sichtbar.</div>`}`;
 }
 

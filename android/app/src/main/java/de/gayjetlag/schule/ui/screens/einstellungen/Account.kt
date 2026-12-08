@@ -126,7 +126,7 @@ private fun SyncTable(syncs: List<SyncLog>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(timeAgo(s.started_at), Modifier.weight(weights[0]), style = t.tableDate, color = c.muted)
-                Text(s.trigger.orEmpty(), Modifier.weight(weights[1]), style = t.tableCell, color = c.text)
+                Text(TRIGGER_LABEL[s.trigger] ?: s.trigger.orEmpty(), Modifier.weight(weights[1]), style = t.tableCell, color = c.text)
                 Box(Modifier.weight(weights[2]), contentAlignment = Alignment.CenterEnd) {
                     if (s.ok == 1) Text("${s.changes} Änd.", style = t.tableCell, color = c.text, textAlign = TextAlign.End)
                     else Tag("Fehler", tone = Tone.Red)
@@ -157,3 +157,13 @@ private fun AppCard(nav: AppNavigator) {
         })
     }
 }
+
+/** Sync triggers as the server stores them, in German (same as TRIGGER_LABEL in einstellungen.js). */
+private val TRIGGER_LABEL = mapOf(
+    "schedule" to "Zeitplan",
+    "manual" to "Von Hand",
+    "setup" to "Einrichtung",
+    "startup" to "Serverstart",
+    "briefing" to "Morgen-Briefing",
+    "evening" to "Abend",
+)

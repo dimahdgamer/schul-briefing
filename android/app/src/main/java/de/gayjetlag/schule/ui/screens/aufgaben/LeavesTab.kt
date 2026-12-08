@@ -16,6 +16,7 @@ import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.net.dto.Leave
 import de.gayjetlag.schule.net.dto.OwnData
 import de.gayjetlag.schule.ui.components.EmptyState
+import de.gayjetlag.schule.ui.components.IconButton
 import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.ListRow
 import de.gayjetlag.schule.ui.components.Section
@@ -59,7 +60,7 @@ internal fun LeavesTab(data: OwnData, nav: AppNavigator) {
     }
 
     AufgabenFrame("beurlaubung", nav, actions = {
-        HeadButton("+ Eintragen", { editLeave(null, nav, scope) })
+        IconButton("plus", "Beurlaubung eintragen", { editLeave(null, nav, scope) }, bordered = true)
     }) {
         if (upcoming.isEmpty() && past.isEmpty()) {
             EmptyState(

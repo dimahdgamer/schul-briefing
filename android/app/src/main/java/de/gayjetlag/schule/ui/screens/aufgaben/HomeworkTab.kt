@@ -24,11 +24,11 @@ import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.net.body
 import de.gayjetlag.schule.net.dto.Homework
 import de.gayjetlag.schule.net.dto.HomeworkPage
-import de.gayjetlag.schule.ui.components.ButtonKind
 import de.gayjetlag.schule.ui.components.Check
 import de.gayjetlag.schule.ui.components.CollapsibleGroup
 import de.gayjetlag.schule.ui.components.DividedColumn
 import de.gayjetlag.schule.ui.components.EmptyState
+import de.gayjetlag.schule.ui.components.IconButton
 import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.Section
 import de.gayjetlag.schule.ui.components.Text
@@ -79,13 +79,19 @@ internal fun HomeworkTab(data: HomeworkPage, hideDoneAtLoad: Boolean, nav: AppNa
     }
 
     AufgabenFrame("hausaufgaben", nav, actions = {
-        HeadButton("+ Eintragen", { editHomework(null, nav, scope) })
-        HeadButton(if (hideDone) "Erledigte zeigen" else "Erledigte ausblenden", {
-            hideDone = !hideDone
-            lingering.clear()
-            val value = hideDone
-            AppContainer.scope.launch { AppContainer.prefs.setBool(Prefs.HIDE_DONE, value) }
-        }, kind = ButtonKind.Ghost)
+        IconButton("plus", "Hausaufgabe eintragen", { editHomework(null, nav, scope) }, bordered = true)
+        // The icon shows the action of the next click: hide done items, or show them again
+        IconButton(
+            if (hideDone) "eye" else "eye-slash",
+            if (hideDone) "Erledigte zeigen" else "Erledigte ausblenden",
+            {
+                hideDone = !hideDone
+                lingering.clear()
+                val value = hideDone
+                AppContainer.scope.launch { AppContainer.prefs.setBool(Prefs.HIDE_DONE, value) }
+            },
+            bordered = true,
+        )
     }) {
         if (visible.isEmpty()) {
             EmptyState("Nichts zu tun", Modifier.reveal(0), text = homeworkEmptyText(hideDone, window.size))

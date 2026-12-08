@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package de.gayjetlag.schule.ui.screens.aufgaben
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +29,7 @@ import de.gayjetlag.schule.net.dto.ExamsPage
 import de.gayjetlag.schule.ui.components.EmptyState
 import de.gayjetlag.schule.ui.components.Icon
 import de.gayjetlag.schule.ui.components.IconSize
+import de.gayjetlag.schule.ui.components.IconButton
 import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.ListRow
 import de.gayjetlag.schule.ui.components.Section
@@ -46,7 +51,7 @@ internal fun ExamsTab(data: ExamsPage, nav: AppNavigator) {
     val edit: (Exam) -> Unit = { editExam(it, nav, scope) }
 
     AufgabenFrame("klausuren", nav, actions = {
-        HeadButton("+ Eintragen", { editExam(null, nav, scope) })
+        IconButton("plus", "Klausur eintragen", { editExam(null, nav, scope) }, bordered = true)
     }) {
         if (upcoming.isEmpty() && past.isEmpty()) {
             EmptyState("Keine Arbeiten", Modifier.reveal(0), text = "Noch nichts eingetragen.")
@@ -112,8 +117,10 @@ private fun ExamCard(e: Exam, today: String, modifier: Modifier, onEdit: () -> U
             )
             if (e.comment.isNotEmpty()) Text(e.comment, Modifier.padding(top = 4.dp), style = t.rowText, color = c.text)
             if (e.manual) {
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TaggedText(listOf(Seg.Plain("selbst eingetragen", ownTagStyle()), Seg.Plain(" ")), t.body, c.text)
+                // Like the inline .exam-actions on the web: if the row is too narrow
+                // (for example with the system "bold text" setting), the button wraps.
+                FlowRow(Modifier.padding(top = 8.dp)) {
+                    TaggedText(listOf(Seg.Plain("selbst eingetragen", ownTagStyle()), Seg.Plain(" ")), t.body, c.text, Modifier.align(Alignment.CenterVertically))
                     EditButton(onEdit)
                 }
             }

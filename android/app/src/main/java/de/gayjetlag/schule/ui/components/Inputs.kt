@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -332,7 +334,14 @@ fun Select(
     val c = SchulTheme.colors
     val t = SchulTheme.type
     val style = if (large) t.inputLarge else t.input
-    Box(modifier.onSizeChanged { fieldWidth = it.width }) {
+    // Like a <select> on the web: as wide as its text, so that a label next to it
+    // keeps its space. A caller that wants full width passes Modifier.fillMaxWidth().
+    Box(
+        modifier
+            .width(IntrinsicSize.Max)
+            .widthIn(max = 200.dp)
+            .onSizeChanged { fieldWidth = it.width },
+    ) {
         PickerBox(
             text = options.firstOrNull { it.first == value }?.second ?: options.firstOrNull()?.second.orEmpty(),
             placeholder = null,
@@ -342,7 +351,7 @@ fun Select(
             style = style,
             isError = isError,
             enabled = enabled,
-            trailing = { Icon("caret-right", Modifier.padding(end = 8.dp).rotate(90f), size = IconSize.Sm, tint = c.muted) },
+            trailing = { Icon("caret-right", Modifier.padding(start = 6.dp, end = 8.dp).rotate(90f), size = IconSize.Sm, tint = c.muted) },
         )
         if (open) {
             Popup(

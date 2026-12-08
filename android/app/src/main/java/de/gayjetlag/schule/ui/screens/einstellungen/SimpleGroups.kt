@@ -81,7 +81,7 @@ fun ThemeGroup() {
     val theme by AppContainer.prefs.theme.collectAsState(ThemeMode.System)
     GroupBody {
         FieldCard {
-            SettingRow("Farbschema") {
+            WrapSettingRow("Farbschema") {
                 Segmented(
                     ThemeMode.entries.map { it.key to it.label },
                     theme.key,

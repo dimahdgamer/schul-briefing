@@ -322,7 +322,8 @@ def diff_threads(prev: list[dict[str, Any]] | None, curr: list[dict[str, Any]]) 
                     "messages",
                     "new",
                     f"Neue Nachricht: {thread['subject']}",
-                    (f"{thread['sender']}: " if thread["sender"] else "") + (thread["preview"] or ""),
+                    # Without a preview, show only the sender, not "Name:" with nothing after it
+                    ": ".join(part for part in (thread["sender"], thread["preview"]) if part),
                     None,
                     f"/#/post?thread={sub_id}" if sub_id else "/#/post",
                     {"id": thread["id"], "external": thread["url"]},

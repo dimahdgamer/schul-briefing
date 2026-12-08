@@ -188,7 +188,7 @@ function briefingSection(s, status, bell) {
         <div><div class="field-label">Briefing am Morgen</div><div class="field-help">Nur an Schultagen</div></div>
         ${toggle("briefing_enabled", s, "Briefing am Morgen")}
       </div>
-      <div class="field">
+      <div class="field wrap">
         <div class="field-label">Uhrzeit</div>
         <div class="segmented" role="group" aria-label="Uhrzeit des Briefings">
           <button type="button" data-mode="auto" aria-pressed="${auto}">Nach erster Stunde</button>
@@ -328,11 +328,14 @@ function appSection(me) {
     </div>`;
 }
 
+// Abruf-Auslöser, wie der Server sie speichert, auf Deutsch
+const TRIGGER_LABEL = { schedule: "Zeitplan", manual: "Von Hand", setup: "Einrichtung", startup: "Serverstart", briefing: "Morgen-Briefing", evening: "Abend" };
+
 function statusSection(status) {
   const account = status.account || {};
   const moduleErrors = Object.entries(status.module_errors || {});
   const syncs = (status.syncs || []).slice(0, 5).map((s) => `
-    <tr><td class="d">${esc(timeAgo(s.started_at))}</td><td>${esc(s.trigger || "")}</td>
+    <tr><td class="d">${esc(timeAgo(s.started_at))}</td><td>${esc(TRIGGER_LABEL[s.trigger] || s.trigger || "")}</td>
     <td class="num">${s.ok ? `${s.changes} Änd.` : '<span class="tag red">Fehler</span>'}</td></tr>`).join("");
   return `
     <div class="card">
@@ -471,7 +474,7 @@ export async function render(main, params, ctx) {
 
     ${group("darstellung", "Darstellung", `
       <div class="card">
-        <div class="field">
+        <div class="field wrap">
           <div class="field-label">Farbschema</div>
           <div class="segmented" role="group" aria-label="Farbschema">
             ${[["system", "System"], ["light", "Hell"], ["dark", "Dunkel"]].map(([v, l]) => `<button type="button" data-theme="${v}" aria-pressed="${theme === v}">${l}</button>`).join("")}

@@ -515,13 +515,15 @@ svg.icon.lg {
   gap: 6px;
   margin-right: -2px;
 }
-.stepper .icon-btn {
+.stepper .icon-btn,
+.icon-btn.framed {
   width: 40px;
   height: 40px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
 }
-.stepper .icon-btn:hover {
+.stepper .icon-btn:hover,
+.icon-btn.framed:hover {
   background: var(--surface-2);
 }
 
@@ -545,6 +547,7 @@ svg.icon.lg {
 }
 .page-head .head-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 .page-head .aside {
@@ -1203,6 +1206,11 @@ a.row:hover {
 .field + .field {
   border-top: 1px solid var(--border);
 }
+/* Label und breite Auswahl: ist es zu eng, rutscht die Auswahl unter das Label */
+.field.wrap {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
 .field-label {
   color: var(--ink);
   font-weight: 500;
@@ -1781,6 +1789,10 @@ kbd {
   font-weight: 520;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Symbole standen auf der Grundlinie (align-items: baseline) und damit zu hoch: an der Zeilenmitte ausrichten */
+.mini svg.icon {
+  vertical-align: middle;
 }
 .mini .r {
   color: var(--muted);
@@ -2552,7 +2564,12 @@ kbd {
 }
 .mdl-submit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+.mdl-submit input[type="file"] {
+  min-width: 0;
+  width: 100%;
 }
 .mdl-submit textarea {
   min-height: 120px;
