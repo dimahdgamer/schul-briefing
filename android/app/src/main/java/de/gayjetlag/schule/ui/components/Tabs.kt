@@ -1,5 +1,9 @@
 package de.gayjetlag.schule.ui.components
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -69,7 +73,15 @@ fun UnderlineTabs(
                     Modifier
                         .bringIntoViewRequester(requesters.getValue(item.key))
                         .tap(role = Role.Tab) { onSelect(item.key) }
-                        .semantics { this.selected = on; role = Role.Tab },
+                        .semantics { this.selected = on; role = Role.Tab }
+                        .drawWithContent {
+                            drawContent()
+                            // Active tab: 2dp ink bar over the 1dp bottom border.
+                            if (on) {
+                                val h = 2.dp.toPx()
+                                drawRoundRect(c.ink, topLeft = Offset(0f, size.height - h), size = Size(size.width, h), cornerRadius = CornerRadius(h / 2))
+                            }
+                        },
                 ) {
                     Row(Modifier.padding(top = 10.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(item.label, style = t.underlineTab, color = if (on) c.ink else c.muted, maxLines = 1)
@@ -85,7 +97,6 @@ fun UnderlineTabs(
                             ) { Text(item.count.toString(), style = t.tabCount, color = c.violet) }
                         }
                     }
-                    if (on) Box(Modifier.align(Alignment.BottomStart).matchParentSize().wrapContentHeight(Alignment.Bottom).height(2.dp).background(c.ink, Radii.pill))
                 }
             }
         }
