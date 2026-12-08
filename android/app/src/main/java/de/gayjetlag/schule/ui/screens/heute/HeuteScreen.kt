@@ -1,17 +1,475 @@
 package de.gayjetlag.schule.ui.screens.heute
 
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.nav.HashRoute
-import de.gayjetlag.schule.ui.components.EmptyState
-import de.gayjetlag.schule.ui.components.PageHead
+import de.gayjetlag.schule.net.body
+import de.gayjetlag.schule.net.dto.BusDto
+import de.gayjetlag.schule.net.dto.DayDto
+import de.gayjetlag.schule.net.dto.ExamDto
+import de.gayjetlag.schule.net.dto.HomeworkDto
+import de.gayjetlag.schule.net.dto.OverviewDto
+import de.gayjetlag.schule.net.dto.SyncResultDto
+import de.gayjetlag.schule.ui.components.BreakCard
+import de.gayjetlag.schule.ui.components.ButtonBox
+import de.gayjetlag.schule.ui.components.Card
+import de.gayjetlag.schule.ui.components.Check
+import de.gayjetlag.schule.ui.components.DayBar
+import de.gayjetlag.schule.ui.components.ErrorState
+import de.gayjetlag.schule.ui.components.GapRow
+import de.gayjetlag.schule.ui.components.GlanceRow
+import de.gayjetlag.schule.ui.components.Icon
+import de.gayjetlag.schule.ui.components.IconSize
+import de.gayjetlag.schule.ui.components.LessonList
+import de.gayjetlag.schule.ui.components.LessonRow
+import de.gayjetlag.schule.ui.components.LinkButton
+import de.gayjetlag.schule.ui.components.ListGroup
+import de.gayjetlag.schule.ui.components.Notice
+import de.gayjetlag.schule.ui.components.RowIcon
 import de.gayjetlag.schule.ui.components.ScrollPage
+import de.gayjetlag.schule.ui.components.Section
+import de.gayjetlag.schule.ui.components.SkeletonPage
+import de.gayjetlag.schule.ui.components.StateTag
+import de.gayjetlag.schule.ui.components.Stepper
+import de.gayjetlag.schule.ui.components.Tag
+import de.gayjetlag.schule.ui.components.Text
+import de.gayjetlag.schule.ui.components.ToastKind
+import de.gayjetlag.schule.ui.components.Tone
+import de.gayjetlag.schule.ui.components.displaySize
+import de.gayjetlag.schule.ui.components.displayTitle
+import de.gayjetlag.schule.ui.components.reveal
+import de.gayjetlag.schule.ui.components.tap
+import de.gayjetlag.schule.ui.components.toast
+import de.gayjetlag.schule.ui.theme.SchulTheme
+import de.gayjetlag.schule.util.plural
+import de.gayjetlag.schule.util.query
+import de.gayjetlag.schule.util.relativeDay
+import de.gayjetlag.schule.util.shortDate
+import de.gayjetlag.schule.util.timeAgo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
-/** Placeholder. The screen agent replaces this file; keep the signature. */
+// Port of frontend/js/views/heute.js: one school day with lessons, notices, tasks and the footer.
+
+/** #/heute?date=YYYY-MM-DD (no date: the server picks the day). */
 @Composable
 fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
+    var data by remember(route) { mutableStateOf<OverviewDto?>(null) }
+    var error by remember(route) { mutableStateOf<Exception?>(null) }
+    // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
+    var gen by remember(route) { mutableIntStateOf(0) }
+
+    LaunchedEffect(route, nav.renderTick) {
+        // After an error the retry shows the skeleton again. A plain reload keeps the old page until the new data is there.
+        if (error != null) {
+            error = null
+            data = null
+        }
+        try {
+            data = AppContainer.api.get<OverviewDto>("/overview" + query("date" to route["date"]))
+            gen++
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e
+        }
+    }
+
     ScrollPage {
-        PageHead("Heute")
-        EmptyState("kommt bald", text = route.hash)
+        val failed = error
+        val loaded = data
+        when {
+            failed != null -> ErrorState(failed, { nav.rerender() })
+            loaded == null -> SkeletonPage(5)
+            else -> HeuteContent(loaded, gen, nav)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNavigator) {
+    val c = SchulTheme.colors
+    val t = SchulTheme.type
+    val day = data.day
+    val isToday = day.date == data.today
+
+    // Device clock for the current lesson (heute.js updateNow, every 30 s).
+    // Runs only while the app is in the foreground and stops with the composition.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var clock by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                clock = LocalDateTime.now()
+                delay(30_000)
+            }
+        }
+    }
+
+    // Bus tile: loaded apart from the overview and again every 60 s, only today on a school day.
+    val showBus = isToday && day.school_day
+    var bus by remember(gen) { mutableStateOf<BusDto?>(null) }
+    if (showBus) {
+        LaunchedEffect(gen) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    bus = try {
+                        AppContainer.api.get<BusDto>("/bus")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    delay(60_000)
+                }
+            }
+        }
+    }
+
+    // Day bar: relative day, class, demo tag, "Zu heute", and the stepper.
+    DayBar(
+        Modifier.reveal(0),
+        eyebrow = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val center = Modifier.align(Alignment.CenterVertically)
+                Text(relativeDay(day.date, data.today), center)
+                classPart(data)?.let { Text(it, center) }
+                if (data.status.demo) Tag("Demo", center, tone = Tone.Yellow)
+                if (!isToday) {
+                    Text(
+                        "Zu heute",
+                        center.tap { nav.navigate("#/heute") },
+                        color = c.ink,
+                        textDecoration = TextDecoration.Underline,
+                    )
+                }
+            }
+        },
+        actions = {
+            Stepper(
+                onPrev = { nav.navigate("#/heute" + query("date" to data.prev_school_day)) },
+                onNext = { nav.navigate("#/heute" + query("date" to data.following_school_day)) },
+                prevLabel = stepLabel("Vorheriger Schultag", data.prev_school_day),
+                nextLabel = stepLabel("Nächster Schultag", data.following_school_day),
+            )
+        },
+    )
+
+    // Header: "Montag, *7. Dezember*" and the lede.
+    val (weekday, rest) = splitLabel(day.label)
+    val intro = lede(day)
+    Column(Modifier.fillMaxWidth().reveal(0).padding(top = 4.dp, bottom = 18.dp)) {
+        Text(
+            if (rest != null) displayTitle("$weekday, ", rest) else displayTitle(weekday),
+            Modifier.semantics { heading() },
+            style = t.display.copy(fontSize = displaySize().sp),
+            color = c.ink,
+        )
+        if (intro.isNotEmpty()) Text(intro, Modifier.padding(top = 10.dp).widthIn(max = 560.dp), style = t.lede, color = c.muted)
+    }
+
+    val bold = SpanStyle(fontWeight = FontWeight.Bold)
+
+    // Notices
+    data.status.last_error?.takeIf { it.isNotEmpty() }?.let { err ->
+        Notice(Modifier.reveal(0).padding(bottom = 18.dp), Tone.Red, "warning-circle") {
+            Text(buildAnnotatedString {
+                withStyle(bold) { append("Letzter Abruf fehlgeschlagen.") }
+                append(" ")
+                append(err)
+            })
+        }
+    }
+    if (data.unexcused_absences > 0) {
+        LinkNotice(
+            plural(data.unexcused_absences, "Fehlzeit", "Fehlzeiten") + " nicht entschuldigt",
+            Tone.Yellow,
+            "warning-circle",
+            onClick = { nav.navigate("#/aufgaben?tab=fehlzeiten") },
+            modifier = Modifier.reveal(0).padding(bottom = 12.dp),
+        )
+    }
+    if (showLeaves(day)) {
+        day.leaves.forEach { l ->
+            Notice(Modifier.reveal(0).padding(bottom = 12.dp), Tone.Blue, "door-open") {
+                Text(buildAnnotatedString {
+                    withStyle(bold) { append("Beurlaubt") }
+                    append(" · ")
+                    append(leaveSpan(l))
+                    if (l.reason.isNotEmpty()) append(" · ${l.reason}")
+                })
+            }
+        }
+    }
+    val busNow = bus
+    if (showBus && busNow != null && busVisible(busNow)) {
+        Notice(Modifier.padding(bottom = 12.dp), busTone(busNow.state), "map-pin") {
+            Text(buildAnnotatedString {
+                withStyle(bold) { append(busHead(busNow.state)) }
+                append(" · ")
+                append(busNow.text)
+                if (busNow.stop.isNotEmpty()) {
+                    append(" ")
+                    withStyle(SpanStyle(color = c.faint)) { append("(${busNow.stop})") }
+                }
+            })
+        }
+    }
+
+    // Break card (holidays and weekends without lessons)
+    val brk = day.brk
+    if (brk != null && day.lessons.isEmpty()) {
+        BreakCard(brk.name, Modifier.reveal(1)) {
+            if (brk.kind != "weekend" && brk.until.length >= 10) {
+                Text("Frei bis ${shortDate(brk.until)}", Modifier.padding(top = 6.dp), color = c.muted)
+            }
+            Row(Modifier.padding(top = 18.dp)) {
+                ButtonBox({ nav.navigate("#/heute" + query("date" to brk.back)) }) {
+                    Text("Ersten Schultag ansehen", style = t.button)
+                    Icon("arrow-right", size = IconSize.Sm)
+                }
+            }
+        }
+    }
+
+    if (day.lessons.isNotEmpty()) {
+        GlanceRow(glanceItems(day), Modifier.reveal(1))
+        Section(title = "Stunden") {
+            LessonsCard(day, clock)
+            if (!data.has_courses) {
+                LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.reveal(0).padding(top = 6.dp))
+            }
+        }
+    }
+
+    // Homework done state, changed at once on a tap (optimistic, no revert on failure).
+    val doneOverride = remember(gen) { mutableStateMapOf<String, Boolean>() }
+    val toggle: (HomeworkDto, Boolean) -> Unit = { h, checked ->
+        doneOverride[h.id] = checked
+        AppContainer.scope.launch {
+            try {
+                AppContainer.api.send("POST", "/homework/${Uri.encode(h.id)}", body("done" to checked))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(e.message ?: "Das hat nicht geklappt.", ToastKind.Error)
+            }
+        }
+    }
+
+    EvaSection(day, doneOverride, toggle, nav)
+    ExamsSection(day, data.next_exam, nav)
+    HomeworkSection(day, doneOverride, toggle, nav)
+    EventsSection(day)
+    inboxText(data.unread_letters, data.unread_messages)?.let { text ->
+        Section(Modifier.reveal(9)) {
+            Card(pad = true, onClick = { nav.navigate("#/post") }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RowIcon("envelope-simple", Tone.Blue)
+                    Text(text, Modifier.weight(1f), style = t.rowTitle, color = c.ink)
+                    Icon("caret-right", size = IconSize.Sm)
+                }
+            }
+        }
+    }
+
+    Footer(data, gen, nav)
+}
+
+/** The lesson list with gap rows and the live "now" state. */
+@Composable
+private fun LessonsCard(day: DayDto, clock: LocalDateTime) {
+    val deviceToday = clock.toLocalDate().toString()
+    val minutes = clock.hour * 60 + clock.minute
+    LessonList {
+        lessonItems(day.lessons).forEach { item ->
+            when (item) {
+                is LessonItem.Gap -> GapRow(item.text)
+                is LessonItem.Lesson -> {
+                    val l = item.lesson
+                    val now = nowState(l, day.date, deviceToday, minutes)
+                    LessonRow(
+                        hour = lessonHour(l),
+                        subject = l.subject,
+                        modifier = Modifier.reveal(item.index),
+                        clock = l.start,
+                        state = l.state,
+                        meta = lessonMeta(l),
+                        note = l.comment,
+                        now = now != null,
+                        progress = now?.progress,
+                        tag = {
+                            when {
+                                now != null -> Tag("noch ${now.left} Min.")
+                                l.state == "exam" -> Tag(l.exam_type.ifEmpty { "Klausur" }, tone = Tone.Red)
+                                else -> StateTag(l.state)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** EVA-Aufgaben: per EVA hour its tasks, or "Noch keine Aufgaben eingestellt". */
+@Composable
+private fun EvaSection(
+    day: DayDto,
+    doneOverride: Map<String, Boolean>,
+    toggle: (HomeworkDto, Boolean) -> Unit,
+    nav: AppNavigator,
+) {
+    if (day.eva.isEmpty()) return
+    Section(Modifier.reveal(5), title = "EVA-Aufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
+        ListGroup {
+            day.eva.forEach { entry ->
+                val tag = evaTag(entry.hour)
+                if (entry.tasks.isNotEmpty()) {
+                    entry.tasks.forEach { task -> TaskRow(task, doneOverride[task.id] ?: task.done, toggle, tag) }
+                } else {
+                    TagRow(entry.subject, tag = tag, tagTone = Tone.Violet, sub = "Noch keine Aufgaben eingestellt") {
+                        RowIcon("notebook", Tone.Violet)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Hausaufgaben due on this day that are not EVA tasks. */
+@Composable
+private fun HomeworkSection(
+    day: DayDto,
+    doneOverride: Map<String, Boolean>,
+    toggle: (HomeworkDto, Boolean) -> Unit,
+    nav: AppNavigator,
+) {
+    val due = homeworkDue(day)
+    if (due.isEmpty()) return
+    Section(Modifier.reveal(6), title = "Hausaufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
+        ListGroup {
+            due.forEach { h -> TaskRow(h, doneOverride[h.id] ?: h.done, toggle, null) }
+        }
+    }
+}
+
+/** heute.js taskRow(): check box, subject (with the EVA tag), text. */
+@Composable
+private fun TaskRow(h: HomeworkDto, done: Boolean, toggle: (HomeworkDto, Boolean) -> Unit, tag: String?) {
+    TagRow(h.subject, tag = tag, tagTone = Tone.Violet, text = h.text, done = done) {
+        Check(done, { toggle(h, it) }, contentDescription = "${h.subject} erledigt")
+    }
+}
+
+/** Klassenarbeiten: today's (red) and the next ones. */
+@Composable
+private fun ExamsSection(day: DayDto, nextExam: ExamDto?, nav: AppNavigator) {
+    val (today, upcoming) = examsToShow(day, nextExam)
+    if (today.isEmpty() && upcoming.isEmpty()) return
+    Section(Modifier.reveal(7), title = "Klassenarbeiten") {
+        ListGroup {
+            today.forEach { ExamRow(it, day.date, true, nav) }
+            upcoming.forEach { ExamRow(it, day.date, false, nav) }
+        }
+    }
+}
+
+@Composable
+private fun ExamRow(e: ExamDto, dayIso: String, highlight: Boolean, nav: AppNavigator) {
+    val tone = if (highlight) Tone.Red else Tone.Neutral
+    TagRow(
+        examTitle(e),
+        tag = e.type,
+        tagTone = tone,
+        sub = examSub(e),
+        aside = examAside(e, dayIso),
+        onClick = { nav.navigate("#/aufgaben?tab=klausuren") },
+    ) { RowIcon("exam", tone) }
+}
+
+/** Termine of the day. */
+@Composable
+private fun EventsSection(day: DayDto) {
+    if (day.events.isEmpty()) return
+    Section(Modifier.reveal(8), title = "Termine") {
+        ListGroup {
+            day.events.forEach { ev -> TagRow(ev.title, sub = eventSub(ev)) { RowIcon("calendar-dots", Tone.Green) } }
+        }
+    }
+}
+
+/** "Stand vor 5 Min.", "Jetzt abrufen" (POST /sync) and the next school holiday. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Footer(data: OverviewDto, gen: Int, nav: AppNavigator) {
+    val c = SchulTheme.colors
+    val t = SchulTheme.type
+    var syncing by remember(gen) { mutableStateOf(false) }
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Stand ${timeAgo(data.status.last_success)}", style = t.footStatus, color = c.faint)
+        Text(
+            if (syncing) "Wird abgerufen …" else "Jetzt abrufen",
+            Modifier.tap(enabled = !syncing) {
+                syncing = true
+                AppContainer.scope.launch {
+                    try {
+                        val result = AppContainer.api.post<SyncResultDto>("/sync")
+                        val (text, isError) = syncToast(result)
+                        toast(text, if (isError) ToastKind.Error else ToastKind.Info)
+                        nav.refreshBadge()
+                        nav.rerender()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        toast(e.message ?: "Abruf fehlgeschlagen", ToastKind.Error)
+                        syncing = false
+                    }
+                }
+            },
+            style = t.footStatus,
+            color = if (syncing) c.faint else c.muted,
+            textDecoration = TextDecoration.Underline,
+        )
+        holidayLine(data.holidays, data.today)?.let { Text(it, style = t.footStatus, color = c.faint) }
     }
 }
