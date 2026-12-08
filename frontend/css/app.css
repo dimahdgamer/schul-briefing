@@ -1790,9 +1790,23 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Symbole standen auf der Grundlinie (align-items: baseline) und damit zu hoch: an der Zeilenmitte ausrichten */
+/* Zeilen mit Symbol: mittig statt an der Grundlinie ausrichten. vertical-align hängt von
+   den Schriftmaßen ab und sitzt in Safari anders als in Chrome, Flexbox nicht. */
+.mini li.event-row,
+.mini li.exam-row {
+  align-items: center;
+}
 .mini svg.icon {
-  vertical-align: middle;
+  display: block;
+}
+.mini li.exam-row .s {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mini li.exam-row .s .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mini .r {
   color: var(--muted);

@@ -4,7 +4,7 @@
 // sie werden deshalb direkt aus dem Cache bedient. Die Startseite und die API
 // kommen immer zuerst aus dem Netz, damit Updates und neue Daten sofort ankommen.
 
-const CACHE = "schule-v6"; // v6: Symbol-Knöpfe in Aufgaben, Symbole in Woche mittig
+const CACHE = "schule-v7"; // v7: Symbole in Woche per Flexbox mittig (auch in Safari)
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add("/")).then(() => self.skipWaiting()));

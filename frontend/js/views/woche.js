@@ -18,14 +18,14 @@ function dayColumn(day, todayIso, index) {
       const hours = e.span || (e.hour ? e.hour.replace("/", "–") : "");
       const time = e.start && e.end ? `${e.start}–${e.end}` : e.start || "";
       const right = [e.type, hours ? "" : time].filter(Boolean).join(" · ");
-      return `<li class="exam-row" title="${esc([e.subject, e.type, time].filter(Boolean).join(" · "))}"><span class="h">${esc(hours || "")}</span><span class="s">${icon("exam", "sm")} ${esc(isNoLessonPlaceholder(e) && hours ? e.type : e.subject)}</span><span class="r">${esc(right)}</span></li>`;
+      return `<li class="exam-row" title="${esc([e.subject, e.type, time].filter(Boolean).join(" · "))}"><span class="h">${esc(hours || "")}</span><span class="s">${icon("exam", "sm")}<span class="t">${esc(isNoLessonPlaceholder(e) && hours ? e.type : e.subject)}</span></span><span class="r">${esc(right)}</span></li>`;
     };
     // Eine Beurlaubung ohne Stundenplan-Daten (weit voraus) soll trotzdem sichtbar sein
     const leaves = day.leaves
       .filter((l) => !day.lessons.some((x) => x.state === "leave"))
       .map((l) => `<li class="is-leave"><span class="h">${icon("door-open", "sm")}</span><span class="s">Beurlaubt</span><span class="r">${esc(l.hours || "ganztägig")}</span></li>`).join("");
     const eventRow = (ev) => `
-      <li><span class="h">${icon("calendar-dots", "sm")}</span><span class="s">${esc(ev.title)}</span><span class="r">${ev.all_day ? "" : esc(ev.start.slice(11, 16))}</span></li>`;
+      <li class="event-row"><span class="h">${icon("calendar-dots", "sm")}</span><span class="s">${esc(ev.title)}</span><span class="r">${ev.all_day ? "" : esc(ev.start.slice(11, 16))}</span></li>`;
     const lessonRow = (l) => {
       const label = l.state === "cancelled" ? "Entfall" : l.state === "eva" ? "EVA" : l.state === "leave" ? "Beurlaubt" : l.state === "substitution" ? `Vertr. ${l.teacher || ""}` : l.state === "external" ? l.room || "Extern" : l.room;
       return `<li class="is-${esc(l.state)}" title="${esc([l.subject, l.teacher, l.room].filter(Boolean).join(" · "))}">
