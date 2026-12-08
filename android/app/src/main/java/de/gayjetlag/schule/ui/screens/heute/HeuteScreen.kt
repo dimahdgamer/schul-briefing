@@ -29,6 +29,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.nav.HashRoute
@@ -125,12 +128,16 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     val day = data.day
     val isToday = day.date == data.today
 
-    // Device clock for the current lesson (heute.js updateNow, every 30 s). Stops with the composition.
+    // Device clock for the current lesson (heute.js updateNow, every 30 s).
+    // Runs only while the app is in the foreground and stops with the composition.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var clock by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
-        while (true) {
-            clock = LocalDateTime.now()
-            delay(30_000)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                clock = LocalDateTime.now()
+                delay(30_000)
+            }
         }
     }
 
@@ -139,15 +146,17 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     var bus by remember(gen) { mutableStateOf<BusDto?>(null) }
     if (showBus) {
         LaunchedEffect(gen) {
-            while (true) {
-                bus = try {
-                    AppContainer.api.get<BusDto>("/bus")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    bus = try {
+                        AppContainer.api.get<BusDto>("/bus")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    delay(60_000)
                 }
-                delay(60_000)
             }
         }
     }
