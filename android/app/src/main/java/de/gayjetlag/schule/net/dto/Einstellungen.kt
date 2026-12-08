@@ -1,6 +1,5 @@
 package de.gayjetlag.schule.net.dto
 
-import de.gayjetlag.schule.ui.screens.einstellungen.CourseDto // TEMP: replace with net.dto.CourseDto (Heute.kt) after merge
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement

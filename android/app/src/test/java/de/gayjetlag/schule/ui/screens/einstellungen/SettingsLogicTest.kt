@@ -1,5 +1,6 @@
 package de.gayjetlag.schule.ui.screens.einstellungen
 
+import de.gayjetlag.schule.net.dto.CourseDto
 import de.gayjetlag.schule.net.ApiJson
 import de.gayjetlag.schule.net.dto.BusChoice
 import de.gayjetlag.schule.net.dto.BusEntry

@@ -1,5 +1,7 @@
 package de.gayjetlag.schule.ui.screens.einstellungen
 
+import de.gayjetlag.schule.net.dto.CourseDto
+import de.gayjetlag.schule.ui.screens.heute.editCourse
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString

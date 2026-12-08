@@ -187,4 +187,6 @@ data class CourseDto(
     val place: String = "",
     val from: String = "",
     val to: String = "",
+    val label: String = "",   // weekday and time text, built by the server (GET /own)
+    val next: String? = null, // next date of the course, null when none in the next four months
 )

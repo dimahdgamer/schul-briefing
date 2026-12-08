@@ -38,9 +38,17 @@ data class Status(
     val last_error: String? = null,
     val module_errors: JsonObject? = null,
     val disabled_modules: List<String> = emptyList(),
-    val account: String? = null,
+    val account: Account? = null,
     val running: Boolean = false,
     val demo: Boolean = false,
     val devices: Int = 0,
     val next_briefing: JsonElement? = null,
+)
+
+/** "account" in GET /status and /overview. */
+@Serializable
+data class Account(
+    val name: String? = null,
+    @kotlinx.serialization.SerialName("class") val className: String? = null,
+    val demo: Boolean = false,
 )
