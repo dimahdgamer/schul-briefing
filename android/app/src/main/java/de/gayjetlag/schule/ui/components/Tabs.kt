@@ -20,7 +20,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import de.gayjetlag.schule.ui.theme.motion
+import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -64,11 +69,22 @@ fun UnderlineTabs(
     val bleedPx = with(LocalDensity.current) { bleed.roundToPx() }
     val first = remember { booleanArrayOf(true) }
     val reduced = SchulTheme.reducedMotion
+    // The ink bar under the active tab: one bar that slides and resizes to the new tab.
+    val barX = remember { Animatable(0f) }
+    val barW = remember { Animatable(0f) }
     LaunchedEffect(selected) {
         val (x, w) = snapshotFlow { spots[selected]?.takeIf { scroll.viewportSize > 0 } }.filterNotNull().first()
         val target = (bleedPx + x + w / 2 - scroll.viewportSize / 2).coerceIn(0, scroll.maxValue)
-        if (first[0] || reduced) scroll.scrollTo(target)
-        else scroll.animateScrollTo(target, tween(Motion.TAB_INDICATOR, easing = Motion.ease))
+        if (first[0] || reduced) {
+            scroll.scrollTo(target)
+            barX.snapTo(x.toFloat())
+            barW.snapTo(w.toFloat())
+        } else {
+            val spec = tween<Float>(Motion.TAB_INDICATOR, easing = Motion.ease)
+            launch { barX.animateTo(x.toFloat(), spec) }
+            launch { barW.animateTo(w.toFloat(), spec) }
+            scroll.animateScrollTo(target, tween(Motion.TAB_INDICATOR, easing = Motion.ease))
+        }
         first[0] = false
     }
     Box(
@@ -80,7 +96,18 @@ fun UnderlineTabs(
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(c.border))
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = bleed),
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scroll)
+                .padding(horizontal = bleed)
+                .drawWithContent {
+                    drawContent()
+                    // 2dp ink bar over the 1dp bottom border.
+                    if (barW.value > 0f) {
+                        val h = 2.dp.toPx()
+                        drawRoundRect(c.ink, topLeft = Offset(barX.value, size.height - h), size = Size(barW.value, h), cornerRadius = CornerRadius(h / 2))
+                    }
+                },
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items.forEach { item ->
@@ -90,18 +117,11 @@ fun UnderlineTabs(
                     Modifier
                         .onPlaced { spots[item.key] = it.positionInParent().x.roundToInt() to it.size.width }
                         .tap(role = Role.Tab) { onSelect(item.key) }
-                        .semantics { this.selected = on; role = Role.Tab }
-                        .drawWithContent {
-                            drawContent()
-                            // Active tab: 2dp ink bar over the 1dp bottom border.
-                            if (on) {
-                                val h = 2.dp.toPx()
-                                drawRoundRect(c.ink, topLeft = Offset(0f, size.height - h), size = Size(size.width, h), cornerRadius = CornerRadius(h / 2))
-                            }
-                        },
+                        .semantics { this.selected = on; role = Role.Tab },
                 ) {
                     Row(Modifier.padding(top = 10.dp, bottom = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.label, style = t.underlineTab, color = if (on) c.ink else c.muted, maxLines = 1)
+                        val ink by animateColorAsState(if (on) c.ink else c.muted, motion(Motion.TAB_INDICATOR), label = "tabInk")
+                        Text(item.label, style = t.underlineTab, color = ink, maxLines = 1)
                         if (item.count > 0) {
                             Box(
                                 Modifier
