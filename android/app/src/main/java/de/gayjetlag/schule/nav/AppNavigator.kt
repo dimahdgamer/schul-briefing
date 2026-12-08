@@ -1,5 +1,6 @@
 package de.gayjetlag.schule.nav
 
+import de.gayjetlag.schule.ui.screens.einstellungen.FcmRegistrar
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -150,6 +151,8 @@ class AppNavigator internal constructor(
     /** POST /logout, forget cookie and cache, go to Login. */
     fun logout() {
         AppContainer.scope.launch {
+            // Unregister while the session is still valid, or this phone keeps the pushes of this account.
+            runCatching { if (FcmRegistrar.isRegistered()) FcmRegistrar.unregister() }
             AppContainer.api.logout()
             Shortcuts.clear(context)
             badge = 0
@@ -176,6 +179,10 @@ class AppNavigator internal constructor(
         this.me = me
         role = me.role ?: "owner"
         Shortcuts.update(context, isOwner)
+        // The server wants the token on every start (it may have dropped it).
+        AppContainer.scope.launch {
+            runCatching { if (FcmRegistrar.available && FcmRegistrar.isRegistered()) FcmRegistrar.register() }
+        }
         if (showHome) {
             markRender()
             controller.navigate(destination(HashRoute(Route.Heute.key))) {

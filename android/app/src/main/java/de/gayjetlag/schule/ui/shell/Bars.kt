@@ -74,7 +74,7 @@ fun TopBar(nav: AppNavigator, current: Route?, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .background(c.bg.copy(alpha = 0.96f))
+            .background(c.bg) // opaque: Compose has no backdrop blur like the web
             .drawBehind { drawRect(line, Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
             .blockTouches()
             .windowInsetsPadding(WindowInsets.statusBars)
@@ -111,7 +111,7 @@ fun TabBar(nav: AppNavigator, current: Route?, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .background(c.surface.copy(alpha = 0.97f))
+            .background(c.surface) // opaque: Compose has no backdrop blur like the web
             .drawBehind { drawRect(c.border, Offset.Zero, Size(size.width, 1.dp.toPx())) }
             .blockTouches()
             .windowInsetsPadding(WindowInsets.navigationBars)
