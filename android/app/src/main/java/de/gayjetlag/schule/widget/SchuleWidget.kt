@@ -41,11 +41,12 @@ import de.gayjetlag.schule.nav.DeepLinks
 import de.gayjetlag.schule.util.plural
 
 // Colours of ui/theme/Color.kt (light, dark). The widget follows the system dark mode.
-private val Surface = ColorProvider(Color(0xFFFFFFFF), Color(0xFF1C1C1B))
-private val Ink = ColorProvider(Color(0xFF111111), Color(0xFFF2F0EB))
-private val Muted = ColorProvider(Color(0xFF787774), Color(0xFF9C9A95))
-private val Red = ColorProvider(Color(0xFF9F2F2D), Color(0xFFF0A3A1))
-private val Amber = ColorProvider(Color(0xFFE0A526), Color(0xFFE8B349))
+internal val Surface = ColorProvider(Color(0xFFFFFFFF), Color(0xFF1C1C1B))
+internal val Ink = ColorProvider(Color(0xFF111111), Color(0xFFF2F0EB))
+internal val Muted = ColorProvider(Color(0xFF787774), Color(0xFF9C9A95))
+internal val Red = ColorProvider(Color(0xFF9F2F2D), Color(0xFFF0A3A1))
+internal val Amber = ColorProvider(Color(0xFFE0A526), Color(0xFFE8B349))
+internal val Line = ColorProvider(Color(0xFFEAEAEA), Color(0x14FFFFFF))
 
 private val SMALL = DpSize(110.dp, 40.dp)
 private val WIDE = DpSize(220.dp, 100.dp)

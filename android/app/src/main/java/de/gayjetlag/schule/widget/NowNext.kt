@@ -30,6 +30,9 @@ private const val SOON = 60
  * - changes: number of changes of the day.
  * - countdownTo: minutes since midnight of the end of the current lesson or the start of the next one, today only.
  * - live: the "Laufende Stunde" notification is shown now.
+ * - after: the lesson after the shown one, for the wide widget.
+ * - end: end of the last lesson of the day ("13:05"), or null.
+ * - left: lessons of the day that are not over yet (all of them for a later day).
  */
 data class NowNext(
     val eyebrow: String,
@@ -41,7 +44,44 @@ data class NowNext(
     val changes: Int = 0,
     val countdownTo: Int? = null,
     val live: Boolean = false,
+    val after: Slot? = null,
+    val end: String? = null,
+    val left: Int = 0,
 )
+
+/** One lesson as a block of the wide widget: "Danach · 09:45", "Deutsch", "A112". */
+data class Slot(val eyebrow: String, val title: String, val detail: String, val alert: Boolean)
+
+private fun slot(lesson: LessonDto?): Slot? = lesson?.let {
+    Slot("Danach · ${it.start}", shortSubject(it.subject), lessonDetail(it), hasChange(it))
+}
+
+/** Short names for subjects with a long name. A widget cell has space for about 10 letters. */
+private val SHORT_SUBJECTS = mapOf(
+    "Sozialwissenschaften" to "Sowi",
+    "Sozialwissenschaften/Wirtschaft" to "Sowi/Wirtschaft",
+    "Erziehungswissenschaft" to "Pädagogik",
+)
+
+/**
+ * The subject name for the widget and the notification: "Katholische Religionslehre" -> "Religion",
+ * "Praktische Philosophie" -> "Philosophie". Short names do not change.
+ */
+fun shortSubject(subject: String): String {
+    SHORT_SUBJECTS[subject]?.let { return it }
+    var name = subject.trim()
+    if (name.length <= 12) return name
+    val words = name.split(' ')
+    // "Katholische", "Evangelische", "Praktische": an adjective before the subject.
+    if (words.size == 2 && words[0].endsWith("e")) name = words[1]
+    // "Religionslehre" -> "Religion": drop "lehre" and the linking "s" before it.
+    if (name.endsWith("lehre") && name.length > "slehre".length) name = name.removeSuffix("lehre").removeSuffix("s")
+    return name
+}
+
+/** The small line of a wide widget block: "Pause bis 11:35", "Morgen ab 07:55", "Danach 11:35". */
+fun compactEyebrow(eyebrow: String): String =
+    eyebrow.replace(" · bis ", " bis ").replace(" · Beginn ", " ab ").replace("Freistunde", "Frei").replace(" · ", " ")
 
 /** The lessons that need you at school, in time order: no free hours, no school events, with valid times. */
 fun realLessons(day: DayDto): List<LessonDto> =
@@ -58,7 +98,7 @@ fun lessonDetail(lesson: LessonDto): String {
         } else lesson.room
     }
     if (lesson.state == "substitution" && lesson.original_subject.isNotEmpty() && lesson.original_subject != lesson.subject) {
-        parts += "statt ${lesson.original_subject}"
+        parts += "statt ${shortSubject(lesson.original_subject)}"
     } else if (lesson.state != "regular" && lesson.state != "room-change") {
         STATE_LABEL[lesson.state]?.let { parts += it.first }
     }
@@ -69,7 +109,7 @@ fun lessonDetail(lesson: LessonDto): String {
 fun hasChange(lesson: LessonDto): Boolean = lesson.state in setOf("substitution", "room-change", "extra", "exam")
 
 private fun nextLine(lesson: LessonDto?): String? = lesson?.let {
-    listOf("Danach: ${it.subject}", it.room, it.start).filter { s -> s.isNotEmpty() }.joinToString(" · ")
+    listOf("Danach: ${shortSubject(it.subject)}", it.room, it.start).filter { s -> s.isNotEmpty() }.joinToString(" · ")
 }
 
 /**
@@ -98,11 +138,14 @@ fun nowNext(day: DayDto?, today: String, minutes: Int): NowNext {
         val first = lessons.first()
         return NowNext(
             eyebrow = "${relativeDay(day.date, today)} · Beginn ${first.start}",
-            title = first.subject,
+            title = shortSubject(first.subject),
             detail = lessonDetail(first),
             next = nextLine(lessons.getOrNull(1)),
             alert = hasChange(first),
             changes = changes,
+            after = slot(lessons.getOrNull(1)),
+            end = lastEndOf(lessons),
+            left = lessons.size,
         )
     }
 
@@ -110,19 +153,25 @@ fun nowNext(day: DayDto?, today: String, minutes: Int): NowNext {
     val firstStart = minutesOf(lessons.first().start)!!
     val lastEnd = lessons.maxOf { minutesOf(it.end)!! }
     val live = minutes >= firstStart - LIVE_LEAD && minutes < lastEnd
+    val end = lastEndOf(lessons)
+    val left = lessons.count { minutesOf(it.end)!! > minutes }
     val current = lessons.lastOrNull { minutesOf(it.start)!! <= minutes && minutes < minutesOf(it.end)!! }
     if (current != null) {
-        val end = minutesOf(current.end)!!
+        val currentEnd = minutesOf(current.end)!!
+        val following = lessons.firstOrNull { minutesOf(it.start)!! >= currentEnd }
         return NowNext(
             eyebrow = "Jetzt · bis ${current.end}",
-            title = current.subject,
+            title = shortSubject(current.subject),
             detail = lessonDetail(current),
-            next = nextLine(lessons.firstOrNull { minutesOf(it.start)!! >= end }),
+            next = nextLine(following),
             now = true,
             alert = hasChange(current),
             changes = changes,
-            countdownTo = end,
+            countdownTo = currentEnd,
             live = live,
+            after = slot(following),
+            end = end,
+            left = left,
         )
     }
     val upcoming = lessons.firstOrNull { minutesOf(it.start)!! > minutes }
@@ -138,18 +187,22 @@ fun nowNext(day: DayDto?, today: String, minutes: Int): NowNext {
         val after = lessons.firstOrNull { minutesOf(it.start)!! >= minutesOf(upcoming.end)!! }
         return NowNext(
             eyebrow = eyebrow,
-            title = upcoming.subject,
+            title = shortSubject(upcoming.subject),
             detail = lessonDetail(upcoming),
             next = nextLine(after),
             alert = hasChange(upcoming),
             changes = changes,
             countdownTo = start,
             live = live,
+            after = slot(after),
+            end = end,
+            left = left,
         )
     }
-    val end = lessons.maxBy { minutesOf(it.end)!! }.end
-    return NowNext("Heute · Schluss $end", "Unterricht vorbei", changes = changes)
+    return NowNext("Heute · Schluss $end", "Unterricht vorbei", changes = changes, end = end)
 }
+
+private fun lastEndOf(lessons: List<LessonDto>): String = lessons.maxBy { minutesOf(it.end)!! }.end
 
 /** True when the day is today and its last lesson is over: then the server already has the next school day. */
 fun dayIsOver(day: DayDto?, today: String, minutes: Int): Boolean {

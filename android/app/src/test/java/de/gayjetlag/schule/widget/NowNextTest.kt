@@ -148,6 +148,49 @@ class NowNextTest {
     }
 
     @Test
+    fun wide_widget_fields() {
+        val evening = nowNext(day, "2026-12-07", at("23:55"))
+        assertEquals(Slot("Danach · 08:40", "Physik", "N12", false), evening.after)
+        assertEquals("14:15", evening.end)
+        assertEquals(6, evening.left) // the EVA hour does not count
+
+        val pause = nowNext(day, today, at("09:30"))
+        assertEquals(Slot("Danach · 10:30", "Deutsch", "A112", false), pause.after)
+        assertEquals(4, pause.left)
+
+        val during = nowNext(day, today, at("13:40"))
+        assertNull(during.after)
+        assertEquals(1, during.left)
+
+        val over = nowNext(day, today, at("14:20"))
+        assertNull(over.after)
+        assertEquals("14:15", over.end)
+        assertEquals(0, over.left)
+
+        assertNull(nowNext(null, today, at("08:00")).end)
+    }
+
+    @Test
+    fun short_subjects() {
+        assertEquals("Religion", shortSubject("Katholische Religionslehre"))
+        assertEquals("Religion", shortSubject("Evangelische Religionslehre"))
+        assertEquals("Philosophie", shortSubject("Praktische Philosophie"))
+        assertEquals("Sowi", shortSubject("Sozialwissenschaften"))
+        assertEquals("Mathematik", shortSubject("Mathematik"))
+        assertEquals("Deutsch", shortSubject("Deutsch"))
+    }
+
+    @Test
+    fun compact_eyebrows() {
+        assertEquals("Pause bis 11:35", compactEyebrow("Pause · bis 11:35"))
+        assertEquals("Jetzt bis 11:15", compactEyebrow("Jetzt · bis 11:15"))
+        assertEquals("Frei bis 12:20", compactEyebrow("Freistunde · bis 12:20"))
+        assertEquals("Morgen ab 07:55", compactEyebrow("Morgen · Beginn 07:55"))
+        assertEquals("Gleich 07:55", compactEyebrow("Gleich · 07:55"))
+        assertEquals("Danach 11:35", compactEyebrow("Danach · 11:35"))
+    }
+
+    @Test
     fun boundaries() {
         assertEquals(at("06:55"), nextBoundary(day, today, at("06:00")))
         assertEquals(at("07:40"), nextBoundary(day, today, at("06:55")))

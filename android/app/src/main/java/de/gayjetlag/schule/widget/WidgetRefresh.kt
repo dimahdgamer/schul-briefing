@@ -78,7 +78,9 @@ object WidgetRefresh {
 
     suspend fun run(context: Context, fetch: Boolean) = lock.withLock {
         val app = context.applicationContext
-        val hasWidget = GlanceAppWidgetManager(app).getGlanceIds(SchuleWidget::class.java).isNotEmpty()
+        val manager = GlanceAppWidgetManager(app)
+        val hasWidget = manager.getGlanceIds(SchuleWidget::class.java).isNotEmpty() ||
+            manager.getGlanceIds(WideWidget::class.java).isNotEmpty()
         val liveOn = AppContainer.prefs.bool(Prefs.LIVE_LESSON).first()
         if (!hasWidget && !liveOn) {
             stop(app)
@@ -110,11 +112,13 @@ object WidgetRefresh {
 
     /** Writes a new stamp into every widget's state, so that a running Glance session reads the data again. */
     private suspend fun updateWidgets(context: Context) {
-        val widget = SchuleWidget()
+        val manager = GlanceAppWidgetManager(context)
         val stamp = System.currentTimeMillis()
-        GlanceAppWidgetManager(context).getGlanceIds(SchuleWidget::class.java).forEach { id ->
-            updateAppWidgetState(context, id) { it[SchuleWidget.STAMP] = stamp }
-            widget.update(context, id)
+        listOf(SchuleWidget(), WideWidget()).forEach { widget ->
+            manager.getGlanceIds(widget.javaClass).forEach { id ->
+                updateAppWidgetState(context, id) { it[SchuleWidget.STAMP] = stamp }
+                widget.update(context, id)
+            }
         }
     }
 

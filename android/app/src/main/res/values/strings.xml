@@ -6,4 +6,6 @@
     <string name="shortcut_post">Post</string>
     <string name="widget_name">Stundenplan</string>
     <string name="widget_description">Laufende und nächste Stunde mit Raum</string>
+    <string name="widget_wide_name">Stundenplan breit</string>
+    <string name="widget_wide_description">Jetzt, danach und Schulschluss in einer Zeile</string>
 </resources>
