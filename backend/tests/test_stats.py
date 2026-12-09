@@ -53,3 +53,22 @@ def test_history_events_give_eva_hours_but_no_percent():
     assert result["totals"]["eva_percent"] == 50.0  # nur die Zeit seit tracked_from
     english = next(r for r in result["by_subject"] if r["subject"] == "Englisch")
     assert english["eva"] == 3 and english["percent_of_subject"] == 50.0
+
+
+def test_half_year_starts_after_the_report_day():
+    # 2026/27: amtlicher NRW-Termin Fr 12.02.2027, das 2. Halbjahr beginnt danach
+    assert stats.half_year(date(2026, 12, 9)) == (2026, 1)
+    assert stats.half_year(date(2027, 2, 12)) == (2026, 1)
+    assert stats.half_year(date(2027, 2, 15)) == (2026, 2)
+    assert stats.half_year(date(2027, 8, 20)) == (2027, 1)
+    assert stats.half_year_range(2026, 1) == (date(2026, 8, 1), date(2027, 2, 12))
+    # Ohne bekannten Termin: 1. Februar
+    assert stats.half_year(date(2028, 2, 1)) == (2027, 2)
+    # Termin aus dem Schulkalender geht vor
+    switches = stats.half_year_switches([
+        {"title": "Zeugniskonferenz Kl. 7-10", "start": "2028-01-27T00:00:00.000Z"},
+        {"title": "Zeugnisse", "start": "2028-01-28T00:00:00.000Z"},
+        {"title": "Zeugnisse", "start": "2028-07-14T00:00:00.000Z"},
+    ])
+    assert switches == {"2027": "2028-01-29"}
+    assert stats.half_year(date(2028, 1, 31), switches) == (2027, 2)

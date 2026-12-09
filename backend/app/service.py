@@ -457,11 +457,51 @@ class AppService:
                 template[day.weekday()] = by_day[iso]
         return template
 
-    def eva_stats(self) -> dict[str, Any]:
-        """EVA-Zähler. Schulmanager liefert keine alten Wochen, deshalb zählt die App ab dem ersten Abruf
-        selbst mit (`SyncService._log_lessons`). Für die Zeit davor (seit dem Start der App) kommen die EVA-Stunden
-        aus dem Verlauf und die übrigen Stunden aus dem heutigen Stundenplan, hochgerechnet auf jeden Schultag."""
+    def eva_stats(self, periods: bool = True) -> dict[str, Any]:
+        """EVA-Zähler pro Schulhalbjahr: Oben stehen die Zahlen des laufenden Halbjahres, so beginnt der Zähler
+        mit jedem Halbjahr bei null. `periods` enthält zusätzlich die Halbjahre dieses Schuljahres und "Alle"."""
         today = self.today()
+        lessons, tracked_from, counted_from, estimated = self._eva_lessons(today)
+        switches = self.db.get(stats.SWITCH_KEY, {}) or {}
+        year, half = stats.half_year(today, switches)
+        start, end = stats.half_year_range(year, half, switches)
+        result = self._eva_period(lessons, today, start, end, tracked_from, counted_from, estimated)
+        result["period"] = f"{year}-{half}"
+        if periods:
+            options = []
+            for h in range(1, half + 1):
+                first, last = stats.half_year_range(year, h, switches)
+                # Kopie: result bekommt gleich selbst die Liste und darf sich nicht enthalten
+                data = dict(result) if h == half else self._eva_period(
+                    lessons, today, first, last, tracked_from, counted_from, estimated)
+                options.append({"id": f"{year}-{h}", "label": f"{h}. Hj", "stats": data})
+            everything = self._eva_period(lessons, today, None, None, tracked_from, counted_from, estimated)
+            options.append({"id": "all", "label": "Alle", "stats": everything})
+            result["periods"] = options
+        return result
+
+    def _eva_period(
+        self, lessons: dict[str, dict[str, Any]], today: date, start: date | None, end: date | None,
+        tracked_from: str, counted_from: str, estimated: int,
+    ) -> dict[str, Any]:
+        """EVA-Zahlen für einen Zeitraum (inklusiv). Ohne start/end: alles."""
+        first = start.isoformat() if start else "0000-00-00"
+        last = end.isoformat() if end else "9999-99-99"
+        rows = [l for l in lessons.values() if first <= l["date"] <= last]
+        until = min(today, end) if end else today
+        result = stats.eva_stats(rows, until, counted_from, self.calendar.is_school_day)
+        known = [l["date"] for l in rows if l["date"] <= until.isoformat()]
+        result["since"] = min(known, default=first if start else today.isoformat())
+        result["estimated_until"] = tracked_from if estimated and tracked_from > first else None
+        result["from"] = start.isoformat() if start else None
+        result["until"] = end.isoformat() if end else None
+        return result
+
+    def _eva_lessons(self, today: date) -> tuple[dict[str, dict[str, Any]], str, str, int]:
+        """Alle bekannten Stunden für den EVA-Zähler. Schulmanager liefert keine alten Wochen, deshalb zählt die App
+        ab dem ersten Abruf selbst mit (`SyncService._log_lessons`). Für die Zeit davor (seit dem Start der App)
+        kommen die EVA-Stunden aus dem Verlauf und die übrigen Stunden aus dem heutigen Stundenplan, hochgerechnet
+        auf jeden Schultag."""
         logged = self.db.get(LESSON_LOG_KEY, {}) or {}
         lessons = {key: {"date": v[0], "subject": v[1], "state": v[2]} for key, v in logged.items()}
         tracked_from = min((v[0] for v in logged.values()), default=today.isoformat())
@@ -488,10 +528,7 @@ class AppService:
         for lesson in self.snap("lessons"):
             lessons.setdefault(lesson["id"], lesson)
         counted_from = start if estimated else tracked_from
-        result = stats.eva_stats(list(lessons.values()), today, counted_from, self.calendar.is_school_day)
-        result["since"] = min((l["date"] for l in lessons.values() if l["date"] <= today.isoformat()), default=today.isoformat())
-        result["estimated_until"] = tracked_from if estimated else None
-        return result
+        return lessons, tracked_from, counted_from, estimated
 
     # ── Briefing ─────────────────────────────────────────────────────
 

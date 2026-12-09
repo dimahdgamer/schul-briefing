@@ -134,6 +134,18 @@ data class EvaStats(
     val by_month: List<EvaMonth> = emptyList(),
     val estimated_until: String? = null,
     val upcoming_eva: Int = 0,
+    /** The current school half year, for example "2026-2". The fields above are for this half year. */
+    val period: String = "",
+    /** The half years of this school year and "all", each with its own numbers. */
+    val periods: List<EvaPeriod> = emptyList(),
+)
+
+/** One choice of the EVA period switch. */
+@Serializable
+data class EvaPeriod(
+    val id: String = "",
+    val label: String = "",
+    val stats: EvaStats = EvaStats(),
 )
 
 @Serializable

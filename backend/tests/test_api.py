@@ -502,7 +502,7 @@ def test_disabled_module_is_not_an_error(client, monkeypatch):
 
 def test_briefing_time_follows_first_planned_lesson(client):
     _, main = client
-    service = main.service
+    service = main.owner
     day = date(2026, 10, 6)
 
     def plan(*hours, cancelled=()):
@@ -599,7 +599,7 @@ def test_leave_shows_in_overview_and_week(client):
 
 def test_exam_moves_briefing_to_exam_hour(client):
     _, main = client
-    service = main.service
+    service = main.owner
     day = date(2026, 10, 6)
     service.db.save_snapshot("lessons", [
         {"date": "2026-10-06", "hour": "3", "state": "regular", "start": "09:45", "end": "10:30", "subject": "Deutsch"},
@@ -639,7 +639,7 @@ def test_no_morning_push_when_fully_on_leave(client):
 
 def test_briefing_skipped_only_when_everything_is_free(client):
     _, main = client
-    service = main.service
+    service = main.owner
     day = date(2026, 10, 13)
     service.db.save_snapshot("lessons", [
         {"id": f"{h}", "date": "2026-10-13", "hour": h, "state": "regular", "start": s, "end": e, "subject": "Mathematik"}
@@ -993,3 +993,32 @@ def test_eva_compare_is_opt_in(client):
     data = http.put("/api/eva/compare", json={"enabled": True}).json()
     assert data["enabled"] is True and [i["me"] for i in data["items"]] == [True]
     assert http.put("/api/eva/compare", json={"enabled": False}).json()["items"] == []
+
+
+def test_eva_counter_resets_each_half_year(client, monkeypatch):
+    http, main = client
+    http.post("/api/login", json={"password": "geheim"})
+    service = main.owner
+    monkeypatch.setattr(service, "snap", lambda module: [])
+    monkeypatch.setattr(service, "today", lambda: date(2027, 2, 20))
+    service.db.delete("lesson_log")
+    service.db.set("lesson_log", {
+        "2027-01-11#1#Mathe": ["2027-01-11", "Mathe", "eva"],
+        "2027-01-11#2#Mathe": ["2027-01-11", "Mathe", "regular"],
+        "2027-02-12#1#Mathe": ["2027-02-12", "Mathe", "eva"],
+        "2027-02-15#1#Mathe": ["2027-02-15", "Mathe", "eva"],
+        "2027-02-15#2#Mathe": ["2027-02-15", "Mathe", "regular"],
+        "2027-02-16#1#Mathe": ["2027-02-16", "Mathe", "regular"],
+    })
+    data = http.get("/api/eva").json()
+    # Oben: nur das 2. Halbjahr (ab Mo 15.02.2027, nach den Zeugnissen am 12.02.)
+    assert data["period"] == "2026-2" and data["since"] == "2027-02-15"
+    assert (data["totals"]["eva_hours"], data["totals"]["planned_hours"]) == (1, 3)
+    by_id = {p["id"]: p for p in data["periods"]}
+    assert [p["label"] for p in data["periods"]] == ["1. Hj", "2. Hj", "Alle"]
+    assert by_id["2026-1"]["stats"]["totals"]["eva_hours"] == 2
+    assert by_id["2026-2"]["stats"]["totals"] == data["totals"]
+    assert by_id["all"]["stats"]["totals"]["eva_hours"] == 3
+    # Der Vergleich zeigt nur das laufende Halbjahr
+    compare = http.put("/api/eva/compare", json={"enabled": True}).json()
+    assert compare["items"][0]["eva_hours"] == 1

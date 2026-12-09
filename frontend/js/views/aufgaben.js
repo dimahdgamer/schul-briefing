@@ -24,6 +24,7 @@ function writePref(key, value) {
   }
 }
 
+let evaPeriod = null; // gewähltes Halbjahr im EVA-Reiter, null = laufendes Halbjahr
 let olderOpen = false; // bleibt aufgeklappt, wenn die Ansicht neu gezeichnet wird (z. B. "Erledigte ausblenden")
 
 function homeworkView(data, hideDone) {
@@ -244,7 +245,7 @@ function compareSection(compare) {
       <span class="eva-num">${num(i.eva_percent)} % · ${i.eva_hours} Std · Ø ${num(i.avg_per_week)}/Woche</span>
     </li>`).join("");
   return `<section class="section reveal"><h2 class="section-title">Vergleich<span class="aside">${compare.items.length}</span></h2>
-    <p class="muted">Sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.</p>
+    <p class="muted">Nur dieses Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.</p>
     <ul class="eva-list">${rows}</ul>
     <button class="btn ghost small" data-action="eva-compare" data-enabled="0">Nicht mehr mitmachen</button></section>`;
 }
@@ -428,6 +429,12 @@ export async function render(main, params, ctx) {
   }
   if (!ctx.isCurrent()) return;
 
+  if (tab === "eva") {
+    // Oben stehen die Zahlen des laufenden Halbjahres, periods enthält die anderen Zeiträume
+    const chosen = data.periods?.find((p) => p.id === evaPeriod);
+    if (!chosen) evaPeriod = null;
+    if (chosen) data = Object.assign({}, chosen.stats, { compare: data.compare, periods: data.periods, period: data.period });
+  }
   const hideDone = readPref("hideDone", false);
   const onlyUnexcused = readPref("onlyUnexcused", false);
   const actions = {
@@ -438,6 +445,11 @@ export async function render(main, params, ctx) {
       ? `<div class="segmented" role="group" aria-label="Anzeige">
           <button type="button" data-filter="all" aria-pressed="${!onlyUnexcused}">Alle</button>
           <button type="button" data-filter="open" aria-pressed="${onlyUnexcused}">Offene</button>
+        </div>`
+      : "",
+    eva: data.periods?.length
+      ? `<div class="segmented" role="group" aria-label="Zeitraum">
+          ${data.periods.map((p) => `<button type="button" data-period="${esc(p.id)}" aria-pressed="${p.id === (evaPeriod ?? data.period)}">${esc(p.label)}</button>`).join("")}
         </div>`
       : "",
   };
@@ -473,6 +485,12 @@ export async function render(main, params, ctx) {
   main.querySelector("[data-action=toggle-done]")?.addEventListener("click", () => {
     writePref("hideDone", !hideDone);
     ctx.rerender();
+  });
+  main.querySelectorAll("[data-period]").forEach((button) => {
+    button.addEventListener("click", () => {
+      evaPeriod = button.dataset.period === data.period ? null : button.dataset.period;
+      ctx.rerender();
+    });
   });
   main.querySelectorAll("[data-filter]").forEach((button) => {
     button.addEventListener("click", () => {

@@ -16,6 +16,58 @@ def _percent(part: int, whole: int) -> float:
     return round(100 * part / whole, 1) if whole else 0.0
 
 
+# Ausgabe der Halbjahreszeugnisse in NRW (weiterführende Schulen), falls der Schulkalender keinen Termin hat.
+# Quelle: BASS 12-65 Nr. 1. Schlüssel: Startjahr des Schuljahres.
+NRW_HALF_YEAR_REPORTS = {2026: date(2027, 2, 12)}
+SWITCH_KEY = "half_year_switch"  # kv: Startjahr -> erster Tag des 2. Halbjahres (aus dem Schulkalender)
+REPORT_TITLE = re.compile(r"zeugnis", re.IGNORECASE)
+
+
+def half_year_switches(events: list[dict[str, Any]]) -> dict[str, str]:
+    """Erster Tag des 2. Halbjahres je Schuljahr aus dem Schulkalender: der Tag nach dem Termin "Zeugnisse"
+    im Januar bis März. Zeugniskonferenzen zählen nicht."""
+    out: dict[str, str] = {}
+    for event in events:
+        title = event.get("title") or ""
+        if not REPORT_TITLE.search(title) or "konferenz" in title.casefold():
+            continue
+        try:
+            day = date.fromisoformat((event.get("start") or "")[:10])
+        except ValueError:
+            continue
+        if 1 <= day.month <= 3:
+            out[str(day.year - 1)] = (day + timedelta(days=1)).isoformat()
+    return out
+
+
+def second_half_start(year: int, switches: dict[str, str] | None = None) -> date:
+    """Erster Tag des 2. Schulhalbjahres im Schuljahr, das im Jahr `year` beginnt.
+
+    Das 2. Halbjahr beginnt nach der Ausgabe der Halbjahreszeugnisse. Reihenfolge: Termin aus dem Schulkalender,
+    dann der amtliche NRW-Termin, sonst der 1. Februar."""
+    known = (switches or {}).get(str(year))
+    if known:
+        return date.fromisoformat(known)
+    if year in NRW_HALF_YEAR_REPORTS:
+        return NRW_HALF_YEAR_REPORTS[year] + timedelta(days=1)
+    return date(year + 1, 2, 1)
+
+
+def half_year(day: date, switches: dict[str, str] | None = None) -> tuple[int, int]:
+    """Schulhalbjahr eines Tages als (Startjahr des Schuljahres, 1 oder 2). Das Schuljahr beginnt hier am 1. August
+    (in den Sommerferien gibt es keinen Unterricht, die genaue Grenze ist deshalb egal)."""
+    year = day.year if day.month >= 8 else day.year - 1
+    return year, 2 if day >= second_half_start(year, switches) else 1
+
+
+def half_year_range(year: int, half: int, switches: dict[str, str] | None = None) -> tuple[date, date]:
+    """Erster und letzter Tag eines Schulhalbjahres (inklusiv)."""
+    switch = second_half_start(year, switches)
+    if half == 1:
+        return date(year, 8, 1), switch - timedelta(days=1)
+    return switch, date(year + 1, 7, 31)
+
+
 EVA_LINE = re.compile(r"^(\d+)(?:[–-](\d+))?\. Stunde: (.+?) (?:als EVA|in Raum EVA statt .*)$")
 
 

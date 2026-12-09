@@ -9,7 +9,7 @@ import time
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from . import diff, normalize
+from . import diff, normalize, stats
 from .config import Config
 from .db import Database
 from .demo import DemoSource
@@ -277,6 +277,11 @@ class SyncService:
 
         if "calendar" in normalized:
             self.calendar.set_calendar_holidays(normalized["calendar"])
+            # Zeugnistag merken: Der Kalender liefert nur 90 Tage voraus, der EVA-Zähler braucht ihn auch danach
+            found = stats.half_year_switches(normalized["calendar"])
+            switches = self.db.get(stats.SWITCH_KEY, {}) or {}
+            if found and any(switches.get(k) != v for k, v in found.items()):
+                self.db.set(stats.SWITCH_KEY, {**switches, **found})
 
         for module, items in normalized.items():
             previous = None if fresh_start else self.db.snapshot(module)

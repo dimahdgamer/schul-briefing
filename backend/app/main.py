@@ -247,7 +247,7 @@ async def eva() -> dict[str, Any]:
 
 
 def _eva_entry(name: str, app_service: AppService, me: bool) -> dict[str, Any]:
-    result = app_service.eva_stats()
+    result = app_service.eva_stats(periods=False)
     totals = result["totals"]
     return {
         "name": name, "me": me, "since": result["since"], "estimated": bool(result["estimated_until"]),
