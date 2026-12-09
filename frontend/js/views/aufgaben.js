@@ -245,7 +245,7 @@ function compareSection(compare) {
       <span class="eva-num">${num(i.eva_percent)} % · ${i.eva_hours} Std · Ø ${num(i.avg_per_week)}/Woche</span>
     </li>`).join("");
   return `<section class="section reveal"><h2 class="section-title">Vergleich<span class="aside">${compare.items.length}</span></h2>
-    <p class="muted">Nur dieses Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.</p>
+    <p class="muted">Nur das laufende Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.</p>
     <ul class="eva-list">${rows}</ul>
     <button class="btn ghost small" data-action="eva-compare" data-enabled="0">Nicht mehr mitmachen</button></section>`;
 }

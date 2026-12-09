@@ -146,7 +146,7 @@ private fun CompareSection(compare: EvaCompare, top: Dp, nav: AppNavigator, scop
     val max = maxOf(1.0, compare.items.maxOfOrNull { it.eva_percent } ?: 1.0)
     Block("Vergleich", Modifier.reveal(0), top = top, aside = compare.items.size.toString()) {
         MutedText(
-            "Nur dieses Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung " +
+            "Nur das laufende Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung " +
                 "teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.",
             Modifier.padding(top = 5.dp),
         )
