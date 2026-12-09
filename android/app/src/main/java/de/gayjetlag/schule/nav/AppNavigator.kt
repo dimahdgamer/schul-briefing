@@ -22,6 +22,7 @@ import de.gayjetlag.schule.net.dto.Me
 import de.gayjetlag.schule.ui.components.Dialogs
 import de.gayjetlag.schule.ui.components.closeSheet
 import de.gayjetlag.schule.ui.theme.SchulColors
+import de.gayjetlag.schule.widget.WidgetRefresh
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -155,6 +156,7 @@ class AppNavigator internal constructor(
             runCatching { if (FcmRegistrar.isRegistered()) FcmRegistrar.unregister() }
             AppContainer.api.logout()
             Shortcuts.clear(context)
+            WidgetRefresh.poke(context) // the cache is empty now: the widget shows "Keine Daten"
             badge = 0
             toLogin()
         }

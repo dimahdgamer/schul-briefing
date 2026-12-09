@@ -13,7 +13,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
 import de.gayjetlag.schule.AppContainer
+import de.gayjetlag.schule.data.Prefs
+import de.gayjetlag.schule.ui.components.Switch
+import de.gayjetlag.schule.widget.LiveLesson
+import de.gayjetlag.schule.widget.WidgetRefresh
 import de.gayjetlag.schule.net.dto.Delivered
 import de.gayjetlag.schule.net.dto.SettingsDto
 import de.gayjetlag.schule.ui.components.Button
@@ -49,6 +59,39 @@ fun NotificationsGroup(store: SettingsStore, push: AndroidPushControl, devices: 
                 notifyRows(owner).forEach { (key, label, help) ->
                     ToggleRow(store, key, store.s.notify(key), label, help)
                 }
+            }
+        }
+        LiveLessonCard()
+    }
+}
+
+/** The "Laufende Stunde" switch. It is stored on this device only, not on the server. */
+@Composable
+private fun LiveLessonCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val on by AppContainer.prefs.bool(Prefs.LIVE_LESSON).collectAsState(false)
+    fun set(value: Boolean) {
+        scope.launch {
+            AppContainer.prefs.setBool(Prefs.LIVE_LESSON, value)
+            WidgetRefresh.poke(context)
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) set(true) else toast(AndroidPushControl.NOT_ALLOWED, ToastKind.Error, 5000)
+    }
+    Column {
+        GroupLabel("Auf diesem Gerät")
+        FieldCard {
+            SettingRow("Laufende Stunde", "Fach, Raum und Restzeit als Benachrichtigung, solange Unterricht ist") {
+                Switch(on, { value ->
+                    when {
+                        !value -> set(false)
+                        LiveLesson.granted(context) -> set(true)
+                        Build.VERSION.SDK_INT >= 33 -> launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        else -> toast(AndroidPushControl.NOT_ALLOWED, ToastKind.Error, 5000)
+                    }
+                }, contentDescription = "Laufende Stunde")
             }
         }
     }

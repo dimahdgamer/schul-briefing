@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalContext
 import de.gayjetlag.schule.AppContainer
+import de.gayjetlag.schule.widget.WidgetRefresh
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.nav.HashRoute
 import de.gayjetlag.schule.net.body
@@ -92,6 +94,7 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
     var error by remember(route) { mutableStateOf<Exception?>(null) }
     // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
     var gen by remember(route) { mutableIntStateOf(0) }
+    val context = LocalContext.current
 
     LaunchedEffect(route, nav.renderTick) {
         // After an error the retry shows the skeleton again. A plain reload keeps the old page until the new data is there.
@@ -102,6 +105,8 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
         try {
             data = AppContainer.api.get<OverviewDto>("/overview" + query("date" to route["date"]))
             gen++
+            // Same answer as the widget's: it can use the new data at once.
+            if (route["date"].isNullOrEmpty()) WidgetRefresh.poke(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

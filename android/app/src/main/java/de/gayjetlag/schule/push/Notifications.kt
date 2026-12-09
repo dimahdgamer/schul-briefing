@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import de.gayjetlag.schule.R
 import de.gayjetlag.schule.nav.DeepLinks
+import de.gayjetlag.schule.widget.LiveLesson
 import java.time.OffsetDateTime
 
 /** One push from the server: the same fields as the Web Push payload (push.py). */
@@ -52,6 +53,7 @@ object Notifications {
             NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH)
         }
         manager.createNotificationChannels(channels)
+        LiveLesson.createChannel(context)
     }
 
     fun show(context: Context, msg: PushMessage) {

@@ -87,6 +87,9 @@ class Api(
     inline fun <reified T> cached(path: String): T? =
         cache.read(path)?.let { runCatching { json.decodeFromString<T>(it.decodeToString()) }.getOrNull() }
 
+    /** Time of the last stored GET answer for this path in epoch milliseconds, or null. */
+    fun cachedAt(path: String): Long? = cache.storedAt(path)
+
     /** Encodes a @Serializable object as a request body. */
     inline fun <reified B> encode(value: B): JsonElement = json.encodeToJsonElement(value)
 

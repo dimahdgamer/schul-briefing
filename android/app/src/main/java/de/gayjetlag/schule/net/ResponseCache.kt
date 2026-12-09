@@ -21,6 +21,9 @@ class ResponseCache(private val dir: File) {
 
     fun read(path: String): ByteArray? = file(path).takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() }
 
+    /** Time of the stored answer in epoch milliseconds, or null when there is none. */
+    fun storedAt(path: String): Long? = file(path).takeIf { it.isFile }?.lastModified()
+
     fun write(path: String, body: ByteArray) {
         if (!cacheable(path)) return
         runCatching {

@@ -46,5 +46,7 @@ class Prefs(context: Context) {
         const val HIDE_DONE = "hideDone"
         /** Fehlzeiten: only unexcused. */
         const val ONLY_UNEXCUSED = "onlyUnexcused"
+        /** Benachrichtigungen: "Laufende Stunde" (only on this device). */
+        const val LIVE_LESSON = "liveLesson"
     }
 }

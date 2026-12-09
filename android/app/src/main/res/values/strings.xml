@@ -4,4 +4,6 @@
     <string name="shortcut_woche">Woche</string>
     <string name="shortcut_aufgaben">Aufgaben</string>
     <string name="shortcut_post">Post</string>
+    <string name="widget_name">Stundenplan</string>
+    <string name="widget_description">Laufende und nächste Stunde mit Raum</string>
 </resources>
