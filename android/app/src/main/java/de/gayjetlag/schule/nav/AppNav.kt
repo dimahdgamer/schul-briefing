@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import de.gayjetlag.schule.update.Updater
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -113,6 +115,18 @@ private fun Shell(nav: AppNavigator, startRoute: String) {
             if (nav.controller.currentDestination?.route != AppNavigator.pattern(Route.Login)) nav.rerender()
         }
     }
+    // New app version on the server: ask at start and when the app comes back (at most every 6 hours)
+    val updateContext = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        Updater.resume(updateContext)
+        if (nav.controller.currentDestination?.route != AppNavigator.pattern(Route.Login)) {
+            AppContainer.scope.launch { Updater.checkAndOffer(updateContext) }
+        }
+    }
+    // Also right after the login (ON_RESUME came while the login screen was open)
+    LaunchedEffect(onLogin, current != null) {
+        if (current != null && !onLogin) AppContainer.scope.launch { Updater.checkAndOffer(updateContext) }
+    }
     // Back in the foreground after more than 60 s: load the view and the badge again
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val onLoginNow = nav.controller.currentDestination?.route == AppNavigator.pattern(Route.Login)
@@ -143,10 +157,7 @@ private fun Shell(nav: AppNavigator, startRoute: String) {
                 screen(Route.Woche) { r -> WocheScreen(r, nav) }
                 screen(Route.Aufgaben) { r -> AufgabenScreen(r, nav) }
                 screen(Route.Moodle) { r -> MoodleScreen(r, nav) }
-                screen(Route.Post) { r ->
-                    if (nav.isOwner) PostScreen(r, nav)
-                    else LaunchedEffect(Unit) { nav.navigate("#/heute", replace = true) }
-                }
+                screen(Route.Post) { r -> PostScreen(r, nav) }
                 screen(Route.Verlauf) { r -> VerlaufScreen(r, nav) }
                 screen(Route.Einstellungen) { r -> EinstellungenScreen(r, nav) }
             }

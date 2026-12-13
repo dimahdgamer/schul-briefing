@@ -146,10 +146,11 @@ def test_friend_has_no_owner_functions(ready):
     assert http.delete(f"/api/friends/{fid}").status_code == 403
     assert http.post(f"/api/friends/{fid}/ui", json={"offered": False}).status_code == 403
     assert http.get("/api/debug/raw/lessons").status_code == 403
-    assert http.get("/api/thread/501").status_code == 403  # Nachrichten lesen und als gelesen markieren kann nur der Besitzer
-    assert http.post("/api/thread/501/read", json={"message_id": "1"}).status_code == 403
-    assert http.get("/api/thread/501/file/1/2").status_code == 403  # auch Anhänge nicht
-    assert http.post("/api/thread/501/send", json={"text": "Hallo", "request_id": "req-00000001"}).status_code == 403  # und nicht antworten
+    # Post hat der Freund jetzt selbst, aber nur seine eigene: Unterhaltungen des Besitzers kennt sein Konto nicht
+    assert http.get("/api/thread/501").status_code == 404
+    assert http.post("/api/thread/501/read", json={"message_id": "1"}).status_code == 404
+    assert http.get("/api/thread/501/file/1/2").status_code == 404
+    assert http.post("/api/thread/501/send", json={"text": "Hallo", "request_id": "req-00000001"}).status_code == 404
     assert owner.get("/api/friends").status_code == 200  # der Besitzer darf es weiterhin
 
 
@@ -212,11 +213,12 @@ def test_homework_is_only_fetched_after_consent(setup):
     manage = make_friend(owner, guest)
     fid = friend_id(owner)
     assert "get-homework" not in FakeSchulmanager.requested
+    assert not {"get-letters", "get-subscriptions"} & set(FakeSchulmanager.requested)  # ohne Oberfläche nie Post
     offer(owner, fid)
     assert "get-homework" not in FakeSchulmanager.requested  # angeboten ist noch keine Zustimmung
     activate(guest, manage)
     assert "get-homework" in FakeSchulmanager.requested
-    assert not {"get-letters", "get-subscriptions"} & set(FakeSchulmanager.requested)  # Post nie
+    assert "get-letters" in FakeSchulmanager.requested  # mit Oberfläche auch die eigene Post
 
 
 def test_switching_off_removes_what_only_the_interface_fetched(ready):

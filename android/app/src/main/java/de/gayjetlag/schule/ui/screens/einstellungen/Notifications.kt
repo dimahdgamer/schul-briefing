@@ -50,13 +50,13 @@ private fun SettingsDto.notify(key: String): Boolean = when (key) {
 
 /** Group 1: push card and the "Sofort melden bei" toggles. */
 @Composable
-fun NotificationsGroup(store: SettingsStore, push: AndroidPushControl, devices: Int, owner: Boolean, onChanged: () -> Unit) {
+fun NotificationsGroup(store: SettingsStore, push: AndroidPushControl, devices: Int, onChanged: () -> Unit) {
     GroupBody {
         PushCard(push, devices, onChanged)
         Column {
             GroupLabel("Sofort melden bei")
             FieldCard {
-                notifyRows(owner).forEach { (key, label, help) ->
+                notifyRows().forEach { (key, label, help) ->
                     ToggleRow(store, key, store.s.notify(key), label, help)
                 }
             }

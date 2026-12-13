@@ -31,8 +31,7 @@ val NOTIFY = listOf(
 )
 
 /** Friends do not see letters and messages. */
-fun notifyRows(owner: Boolean) =
-    NOTIFY.filter { (key) -> owner || key !in setOf("notify_letters", "notify_messages") }
+fun notifyRows() = NOTIFY
 
 val REMINDER_DAYS = listOf(1, 2, 3, 5, 7, 14)
 

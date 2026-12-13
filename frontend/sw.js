@@ -66,7 +66,8 @@ self.addEventListener("fetch", (event) => {
   // Kalender-Abos und die Seiten der Freunde gehen am Service Worker vorbei: Sonst würde die Seite eines
   // Freundes als Startseite zwischengespeichert, und geheime Links lägen im Cache. Nachrichtentexte
   // (/api/thread/) bleiben ebenfalls draußen: Sie sollen nicht im Offline-Cache des Browsers liegen.
-  const passthrough = ["/cal/", "/einladung/", "/freund/", "/api/invite/", "/api/friend/", "/api/thread/"];
+  // Die Android-Download-Seite und die APK (/app) auch nicht: Die Seite würde sonst als Startseite gespeichert.
+  const passthrough = ["/app", "/cal/", "/einladung/", "/freund/", "/api/invite/", "/api/friend/", "/api/thread/"];
   if (request.method !== "GET" || url.origin !== self.location.origin || passthrough.some((p) => url.pathname.startsWith(p))) return;
 
   if (url.pathname.startsWith("/a/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/icons/")) {

@@ -154,7 +154,7 @@ function uiBlock(info) {
         <h2 class="guest-h">App-Oberfläche für dich</h2>
         <p style="margin:0 0 10px">Dein Freund bietet dir seine App an: Stundenplan mit Vertretungen, Hausaufgaben, Klausuren und Fehlzeiten, dazu Morgen-Briefing und Benachrichtigungen auf dem Handy.</p>
         <ul class="guest-list">
-          <li>Dafür ruft die App zusätzlich deine Hausaufgaben und, wenn die Schule sie freigibt, deine Fehlzeiten ab. Nachrichten und Elternbriefe nie.</li>
+          <li>Dafür ruft die App zusätzlich deine Hausaufgaben, deine Nachrichten und Elternbriefe und, wenn die Schule sie freigibt, deine Fehlzeiten ab. Sie liegen wie alles andere auf dem Server deines Freundes. Du kannst in der App auf Nachrichten antworten.</li>
           <li>Du wählst danach ein eigenes Passwort und meldest dich damit in der App an.</li>
           <li>Dein Kalender-Link bleibt, wie er ist.</li>
           <li>Du kannst die Oberfläche hier jederzeit abschalten, die zusätzlichen Daten werden dann gelöscht.</li>
@@ -189,13 +189,14 @@ function uiBlock(info) {
         ${passwordForm}
         <div class="btn-row" style="margin-top:14px">
           <a class="btn ${hasPassword ? "primary" : ""}" href="${esc(info.app_url)}">App öffnen</a>
+          ${info.android_url ? `<a class="btn" href="${esc(info.android_url)}">Android-App</a>` : ""}
           ${hasPassword ? "" : `<button class="btn small" type="button" data-action="ui-newcode">Neuen Code erzeugen</button>`}
           <button class="btn small" type="button" data-action="ui-off">Oberfläche abschalten</button>
         </div>
         <details class="guest-help">
           <summary>Auf den Home-Bildschirm legen</summary>
           <p><strong>iPhone:</strong> App-Adresse in Safari öffnen, Teilen, „Zum Home-Bildschirm“. Danach die App von dort öffnen und den Code eingeben (ab iOS 16.4 gibt es dann auch Benachrichtigungen).</p>
-          <p><strong>Android:</strong> App-Adresse in Chrome öffnen, Menü, „App installieren“.</p>
+          <p><strong>Android:</strong> ${info.android_url ? "Am besten die Android-App über den Knopf oben installieren. Oder die" : "Die"} App-Adresse in Chrome öffnen, Menü, „App installieren“.</p>
         </details>
       </section>`;
   }

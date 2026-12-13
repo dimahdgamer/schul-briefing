@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -27,7 +29,10 @@ import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.net.dto.SettingsStatus
 import de.gayjetlag.schule.net.dto.SyncLog
 import de.gayjetlag.schule.net.dto.SyncResult
+import de.gayjetlag.schule.update.UpdateState
+import de.gayjetlag.schule.update.Updater
 import de.gayjetlag.schule.ui.components.Button
+import de.gayjetlag.schule.ui.components.ButtonKind
 import de.gayjetlag.schule.ui.components.Notice
 import de.gayjetlag.schule.ui.components.Tag
 import de.gayjetlag.schule.ui.components.Text
@@ -137,11 +142,14 @@ private fun SyncTable(syncs: List<SyncLog>) {
     }
 }
 
-/** App card: app version on this device and the server commit (the web's update check is not needed here). */
+/** App card: app version on this device, the server commit, and the in-app update (update/Updater.kt). */
 @Composable
 private fun AppCard(nav: AppNavigator) {
     val me = nav.me
     val server = me?.commit?.takeIf { it.isNotEmpty() } ?: me?.build?.takeIf { it.isNotEmpty() } ?: "–"
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val update by Updater.state.collectAsState()
     FieldCard {
         Field(left = {
             FieldLabel(buildAnnotatedString {
@@ -155,6 +163,34 @@ private fun AppCard(nav: AppNavigator) {
                 withStyle(SpanStyle(fontFamily = GeistMono)) { append(BuildConfig.VERSION_NAME) }
             })
         })
+        Field(
+            left = {
+                FieldLabel("Updates")
+                FieldHelp(
+                    when (val u = update) {
+                        UpdateState.Idle -> "Die App sucht selbst nach neuen Versionen."
+                        UpdateState.Checking -> "Wird geprüft …"
+                        UpdateState.UpToDate -> "Du hast die neueste Version."
+                        is UpdateState.Available -> "Version ${u.version.versionName} ist da."
+                        is UpdateState.Downloading -> "Wird geladen … ${u.percent} %"
+                        is UpdateState.NeedsPermission -> "Erlaube Schule in den Android-Einstellungen, Apps zu installieren. Dann geht es weiter."
+                        is UpdateState.Failed -> u.message
+                    }
+                )
+            },
+            right = {
+                when (val u = update) {
+                    is UpdateState.Available -> Button("Installieren", onClick = {
+                        scope.launch { Updater.install(context, u.version) }
+                    }, kind = ButtonKind.Primary, small = true)
+                    is UpdateState.NeedsPermission -> Button("Installieren", onClick = {
+                        scope.launch { Updater.install(context, u.version) }
+                    }, small = true)
+                    UpdateState.Checking, is UpdateState.Downloading -> Unit
+                    else -> Button("Prüfen", onClick = { scope.launch { Updater.check() } }, small = true)
+                }
+            },
+        )
     }
 }
 

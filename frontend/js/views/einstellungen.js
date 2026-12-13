@@ -378,7 +378,6 @@ export async function render(main, params, ctx) {
   const theme = readTheme();
 
   const notifyRows = NOTIFY
-    .filter(([key]) => me.role === "owner" || !["notify_letters", "notify_messages"].includes(key))
     .map(([key, label, help]) => `<div class="field"><div><div class="field-label">${label}</div><div class="field-help">${help}</div></div>${toggle(key, s, label)}</div>`)
     .join("");
 

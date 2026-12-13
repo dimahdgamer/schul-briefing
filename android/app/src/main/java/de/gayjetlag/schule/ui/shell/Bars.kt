@@ -106,7 +106,7 @@ fun TopBar(nav: AppNavigator, current: Route?, modifier: Modifier = Modifier) {
 @Composable
 fun TabBar(nav: AppNavigator, current: Route?, modifier: Modifier = Modifier) {
     val c = SchulTheme.colors
-    val tabs = TABS.filter { nav.isOwner || it.first != Route.Post }
+    val tabs = TABS
     Row(
         modifier
             .fillMaxWidth()

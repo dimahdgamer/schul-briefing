@@ -78,7 +78,6 @@ class AppNavigator internal constructor(
                 return
             }
             route.route == null -> HashRoute(Route.Heute.key)
-            route.route == Route.Post && !isOwner -> HashRoute(Route.Heute.key)
             else -> route
         }
         val redirected = target !== route
@@ -180,7 +179,7 @@ class AppNavigator internal constructor(
     internal fun onAuthenticated(me: Me, showHome: Boolean) {
         this.me = me
         role = me.role ?: "owner"
-        Shortcuts.update(context, isOwner)
+        Shortcuts.update(context)
         // The server wants the token on every start (it may have dropped it).
         AppContainer.scope.launch {
             runCatching { if (FcmRegistrar.available && FcmRegistrar.isRegistered()) FcmRegistrar.register() }

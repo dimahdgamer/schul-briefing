@@ -2,7 +2,7 @@
 
 Jeder Freund bekommt eine eigene Datenbank und einen eigenen Abruf unter `data/accounts/<id>/`. Ohne
 Oberfläche werden nur Stundenplan, Klassenarbeiten und Schultermine abgerufen, nie Nachrichten oder
-Elternbriefe. Mit Oberfläche kommen Hausaufgaben und Fehlzeiten dazu. Das Passwort liegt verschlüsselt in
+Elternbriefe. Mit Oberfläche kommen Hausaufgaben, Fehlzeiten, Nachrichten und Elternbriefe dazu. Das Passwort liegt verschlüsselt in
 der Datenbank des Besitzers, der Schlüssel in einer eigenen Datei daneben. Freunde tragen ihr Login selbst
 über einen Einladungslink ein. Der Besitzer sieht das Passwort nie, nur auf Abruf den Seiten-Link.
 
@@ -42,7 +42,7 @@ from .sync import SyncService
 log = logging.getLogger(__name__)
 
 FRIEND_MODULES = ("lessons", "exams", "calendar")
-FRIEND_UI_MODULES = ("lessons", "homework", "exams", "calendar", "absences")
+FRIEND_UI_MODULES = ("lessons", "homework", "exams", "letters", "threads", "calendar", "absences")
 MAX_FRIENDS = 10
 PASSWORD_MIN = 8
 PASSWORD_MAX = 128
@@ -56,7 +56,7 @@ FIRST_POLL_DELAY = 30  # Sekunden nach dem Start, danach je Freund 2 Minuten sp�
 MANUAL_SYNC_PAUSE = 60  # Sekunden zwischen zwei manuellen Abrufen
 # Ohne 0, O, 1, I, damit sich der Zugangscode am Handy leicht abtippen lässt
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-FETCHED_BY_UI = ("homework", "absences")  # was nur mit Oberfläche abgerufen wird, geht beim Abschalten wieder weg
+FETCHED_BY_UI = ("homework", "absences", "letters", "threads")  # was nur mit Oberfläche abgerufen wird, geht beim Abschalten wieder weg
 
 
 class FriendError(ValueError):

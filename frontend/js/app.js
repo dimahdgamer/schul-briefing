@@ -23,8 +23,8 @@ const TABS = [
 ];
 
 const root = document.getElementById("root");
-let role = "owner"; // Freunde mit eigener Oberfläche haben keine Post (Briefe und Nachrichten werden bei ihnen nie abgerufen)
-const visibleTabs = () => TABS.filter(([key]) => role === "owner" || key !== "post");
+let role = "owner";
+const visibleTabs = () => TABS;
 let shellReady = false;
 let cleanup = null;
 let lastRender = 0;
@@ -122,7 +122,7 @@ async function render() {
   }
 
   const view = ROUTES[name];
-  if (!view || (name === "post" && role !== "owner")) {
+  if (!view) {
     navigate("#/heute", { replace: true });
     return;
   }

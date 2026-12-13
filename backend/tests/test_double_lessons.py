@@ -225,8 +225,10 @@ def test_friend_calendar_keeps_single_lessons(tmp_path, monkeypatch):
 # ── Anmeldung an jeder Schnittstelle ─────────────────────────────────
 
 # Das sind alle Schnittstellen, die ohne Anmeldung erreichbar sein dürfen: Anmeldung selbst, der öffentliche
-# Push-Schlüssel und die Seiten für Freunde (sie schützt der geheime Link in der Adresse).
+# Push-Schlüssel, die Seiten für Freunde (sie schützt der geheime Link in der Adresse) und die Version der
+# Android-App (die App sucht auch ohne Sitzung nach Updates).
 PUBLIC_API = {
+    "/api/app/version",
     "/api/login", "/api/logout", "/api/me", "/api/push/key",
     "/api/invite/{token}", "/api/friend/{token}", "/api/friend/{token}/login",
     "/api/friend/{token}/regenerate", "/api/friend/{token}/ui",

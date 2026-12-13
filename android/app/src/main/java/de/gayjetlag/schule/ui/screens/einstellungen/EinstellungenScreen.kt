@@ -101,7 +101,7 @@ fun EinstellungenScreen(route: HashRoute, nav: AppNavigator) {
                 PageHead("Einstellungen", Modifier.reveal(0))
                 var i = 1
                 Group("benachrichtigungen", "Benachrichtigungen", i++) {
-                    NotificationsGroup(st, push, d.devices, nav.isOwner) {
+                    NotificationsGroup(st, push, d.devices) {
                         scope.launch {
                             beforeReload()
                             nav.rerender()

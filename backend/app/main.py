@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import bell, bus, config, ical, own
+from . import apk, bell, bus, config, ical, own
 from .friends import FriendError
 from . import moodle as moodle_mod
 from .moodle import MoodleError
@@ -105,6 +105,7 @@ def _page_html(name: str) -> str:
 
 INDEX_HTML = _page_html("index.html")
 GUEST_HTML = _page_html("gast.html")  # Einladung und Seite der Freunde, ohne Anmeldung
+ANDROID_HTML = _page_html("android.html")  # Download-Seite der Android-App, ohne Anmeldung
 
 
 @app.middleware("http")
@@ -413,9 +414,9 @@ async def inbox() -> dict[str, Any]:
     return {"letters": service.snap("letters"), "threads": service.snap("threads")}
 
 
-@app.get("/api/thread/{subscription_id}", dependencies=[Depends(require_owner)])
+@app.get("/api/thread/{subscription_id}", dependencies=[Depends(require_auth)])
 async def thread(subscription_id: str, before: str | None = None) -> dict[str, Any]:
-    """Nachrichten einer Unterhaltung lesen. Nur der Besitzer: Freunde bekommen keine Post."""
+    """Nachrichten einer Unterhaltung lesen (Besitzer oder Freund mit Oberfläche, jeder im eigenen Konto)."""
     if before is not None and not before.isdigit():
         raise HTTPException(status_code=400, detail="Ungültige Nachrichten-ID")
     try:
@@ -618,7 +619,7 @@ async def moodle_file(course_id: int, file_id: str, download: bool = False) -> R
     return StreamingResponse(body(), media_type=media_type, headers=headers)
 
 
-@app.get("/api/thread/{subscription_id}/file/{message_id}/{attachment_id}", dependencies=[Depends(require_owner)])
+@app.get("/api/thread/{subscription_id}/file/{message_id}/{attachment_id}", dependencies=[Depends(require_auth)])
 async def thread_file(subscription_id: str, message_id: str, attachment_id: str, download: bool = False) -> Response:
     """Anhang einer Nachricht: Bilder und PDFs zum Ansehen, alles andere (oder `?download=1`) zum Speichern."""
     if not message_id.isdigit() or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", attachment_id):
@@ -642,7 +643,7 @@ async def thread_file(subscription_id: str, message_id: str, attachment_id: str,
     return Response(data, media_type=info["type"] if inline else "application/octet-stream", headers=headers)
 
 
-@app.post("/api/thread/{subscription_id}/send", dependencies=[Depends(require_owner)])
+@app.post("/api/thread/{subscription_id}/send", dependencies=[Depends(require_auth)])
 async def thread_send(subscription_id: str, body: dict[str, Any]) -> dict[str, Any]:
     """Auf eine Unterhaltung antworten. `request_id` kommt vom Browser und sorgt dafür, dass derselbe Versuch
     (Doppeltipp, erneutes Absenden) nie zweimal sendet."""
@@ -667,7 +668,7 @@ async def thread_send(subscription_id: str, body: dict[str, Any]) -> dict[str, A
         raise HTTPException(status_code=502, detail=f"Die Nachricht wurde nicht gesendet: {exc}") from exc
 
 
-@app.post("/api/thread/{subscription_id}/read", dependencies=[Depends(require_owner)])
+@app.post("/api/thread/{subscription_id}/read", dependencies=[Depends(require_auth)])
 async def thread_read(subscription_id: str, body: dict[str, Any]) -> dict[str, Any]:
     """Unterhaltung in Schulmanager als gelesen markieren (die Ansicht ruft das nach dem Anzeigen auf)."""
     message_id = str(body.get("message_id") or "")
@@ -975,6 +976,8 @@ def _friend_page(entry: dict[str, Any]) -> dict[str, Any]:
         # Den Zugangscode sieht der Freund nur, bis er sein eigenes Passwort gesetzt hat
         page["code"] = None if page["has_password"] else owner.friends.code_of(entry)
         page["app_url"] = f"{cfg.public_url}/"
+        if apk.latest(cfg.data_dir) is not None:
+            page["android_url"] = f"{cfg.public_url}/app"
     return page
 
 
@@ -1059,6 +1062,39 @@ async def friend_delete(request: Request, token: str) -> dict[str, Any]:
     entry = _friend_for(request, token)
     await owner.friends.delete(entry["id"])
     return {"ok": True}
+
+
+# ── Android-App zum Herunterladen ────────────────────────────────────
+# Öffentlich: Die App fragt hier auch ohne Sitzung nach Updates, und Freunde laden sie vor der Anmeldung.
+
+@app.get("/app")
+@app.get("/app/")
+async def android_page() -> HTMLResponse:
+    return HTMLResponse(ANDROID_HTML, headers={"Cache-Control": "no-cache", "X-Robots-Tag": "noindex, nofollow"})
+
+
+@app.get("/api/app/version")
+async def android_version() -> dict[str, Any]:
+    info = apk.latest(cfg.data_dir)
+    if info is None:
+        raise HTTPException(status_code=404, detail="Die Android-App gibt es gerade nicht zum Herunterladen.")
+    return info
+
+
+@app.get("/app/schule-{code}.apk")
+async def android_apk(code: int) -> FileResponse:
+    path = apk.apk_path(cfg.data_dir, code)
+    if code <= 0 or not path.is_file():
+        raise HTTPException(status_code=404)
+    info = apk.latest(cfg.data_dir)
+    name = info["versionName"] if info and info["versionCode"] == code else str(code)
+    return FileResponse(
+        path,
+        media_type="application/vnd.android.package-archive",
+        filename=f"Schule-{name}.apk",
+        # Jede Version hat ihre eigene Adresse, der Inhalt ändert sich also nie
+        headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Robots-Tag": "noindex"},
+    )
 
 
 # ── Fehlersuche ──────────────────────────────────────────────────────

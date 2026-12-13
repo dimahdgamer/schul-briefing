@@ -16,6 +16,12 @@ val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+// The release script (release.sh) counts the version up. Each release needs a higher versionCode,
+// else the in-app update does not see it and Android refuses it.
+val appVersion = Properties().apply {
+    rootProject.file("version.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 android {
     namespace = "de.gayjetlag.schule"
     compileSdk = 35
@@ -24,8 +30,8 @@ android {
         applicationId = "de.gayjetlag.schule"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersion.getProperty("versionCode", "1").toInt()
+        versionName = appVersion.getProperty("versionName", "0.1.0")
         // S24 = arm64. x86_64 only for an emulator on the PC.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

@@ -6,13 +6,13 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import de.gayjetlag.schule.R
 
-/** Launcher shortcuts like the web manifest: Woche, Aufgaben, and Post for the owner only. */
+/** Launcher shortcuts like the web manifest: Woche, Aufgaben and Post. */
 object Shortcuts {
-    fun update(context: Context, owner: Boolean) {
+    fun update(context: Context) {
         val list = buildList {
             add(shortcut(context, "woche", "Woche", "/#/woche", R.drawable.ic_calendar_dots))
             add(shortcut(context, "aufgaben", "Aufgaben", "/#/aufgaben", R.drawable.ic_notebook))
-            if (owner) add(shortcut(context, "post", "Post", "/#/post", R.drawable.ic_envelope_simple))
+            add(shortcut(context, "post", "Post", "/#/post", R.drawable.ic_envelope_simple))
         }
         runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, list) }
     }
