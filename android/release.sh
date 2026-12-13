@@ -5,7 +5,7 @@
 # The script does these steps:
 #   1. It makes sure that the release key and google-services.json are there and that git is clean.
 #   2. It increases versionCode by 1 and sets versionName in version.properties.
-#   3. It builds the release APK and makes sure that the release key signed it.
+#   3. It runs the unit tests, builds the release APK and makes sure that the release key signed it.
 #   4. It copies the APK and version.json to the Pi (data/app/ of the server).
 #   5. It commits version.properties and pushes.
 #
@@ -46,6 +46,8 @@ printf 'versionCode=%s\nversionName=%s\n' "$code" "$name" > version.properties
 restore() { git checkout -- version.properties 2>/dev/null || true; }
 trap restore ERR
 
+echo "Running the unit tests ..."
+./gradlew -q testDebugUnitTest
 echo "Building version $name (versionCode $code) ..."
 ./gradlew -q assembleRelease
 apk="app/build/outputs/apk/release/app-release.apk"
