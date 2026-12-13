@@ -173,8 +173,7 @@ class SettingsLogicTest {
         assertEquals("alle 2 Std.", weekendPollLabel(120))
         assertEquals("Klasse 9b · zuletzt erfolgreich gerade eben", accountLine("9b", "gerade eben"))
         assertEquals("zuletzt erfolgreich noch nie", accountLine("", "noch nie"))
-        assertEquals(8, notifyRows(true).size)
-        assertEquals(6, notifyRows(false).size)
+        assertEquals(8, notifyRows().size) // Friends also have Post now: all rows for everybody
         assertEquals("Fehlzeiten", moduleName("absences"))
         assertEquals("unknown", moduleName("unknown"))
     }
