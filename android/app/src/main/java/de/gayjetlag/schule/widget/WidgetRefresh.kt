@@ -133,7 +133,11 @@ object WidgetRefresh {
         }
     }
 
-    /** An alarm one second after the boundary minute, so that the new minute counts. */
+    /**
+     * An alarm one second after the boundary minute, so that the new minute counts.
+     * Without the exact-alarm permission (Android 12 and later) the alarm comes in a window of 1 minute.
+     * In Doze it can come later, but at the latest when the screen comes on.
+     */
     private fun schedule(context: Context, boundary: Int, now: LocalDateTime) {
         val zone = ZoneId.systemDefault()
         val at = now.toLocalDate().atStartOfDay(zone).plusMinutes(boundary.toLong()).plusSeconds(1).toInstant().toEpochMilli()

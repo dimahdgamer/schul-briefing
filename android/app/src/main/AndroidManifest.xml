@@ -4,9 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Widget and "Laufende Stunde": update at the start and end of each lesson. -->
-    <!-- The app is not in the Play Store, so USE_EXACT_ALARM is permitted and needs no user approval. -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- No USE_EXACT_ALARM: Play Protect warns about it in an app that is not from the Play Store.
+         The widget uses an alarm window of 1 minute (WidgetRefresh.schedule). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- In-app updates: the app downloads the new APK from the server and opens the Android installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
