@@ -56,6 +56,10 @@ class AppNavigator internal constructor(
     var renderTick by mutableIntStateOf(0)
         private set
 
+    /** Changes when the user taps the tab or link of the screen that already shows (Heute goes back to its day). */
+    var reselectTick by mutableIntStateOf(0)
+        private set
+
     /** True when the current page is scrolled (top bar border). Set by Page/ScrollPage. */
     var scrolled by mutableStateOf(false)
         internal set
@@ -83,6 +87,7 @@ class AppNavigator internal constructor(
         val redirected = target !== route
         // The screen that is already open: load it again in place, without a new screen and transition.
         if (isCurrent(target)) {
+            reselectTick++
             rerender()
             return
         }
@@ -99,6 +104,7 @@ class AppNavigator internal constructor(
      */
     fun navigateTab(route: Route) {
         if (isCurrent(HashRoute(route.key))) {
+            reselectTick++
             rerender()
             return
         }

@@ -60,7 +60,8 @@ fun Page(
     content: LazyListScope.() -> Unit,
 ) {
     val report = LocalScrollReporter.current
-    LaunchedEffect(state) {
+    // Also again when the reporter changes (a pager page that becomes the current one), so the top bar is right at once.
+    LaunchedEffect(state, report) {
         snapshotFlow { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }.collect { report(it) }
     }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -81,7 +82,7 @@ fun ScrollPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val report = LocalScrollReporter.current
-    LaunchedEffect(scroll) { snapshotFlow { scroll.value > 0 }.collect { report(it) } }
+    LaunchedEffect(scroll, report) { snapshotFlow { scroll.value > 0 }.collect { report(it) } }
     Box(modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier

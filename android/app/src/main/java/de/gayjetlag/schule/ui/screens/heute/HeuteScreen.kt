@@ -10,15 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
-import de.gayjetlag.schule.ui.theme.Motion
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberUpdatedState
+import de.gayjetlag.schule.ui.components.LocalScrollReporter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,38 +93,116 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
-/** Time for the page to move back after a swipe that was too short (ms). */
-private const val SWIPE_BACK_MS = 320
-
 /** Wait before the next days load in the background (ms): longer than the screen transition. */
 internal const val PREFETCH_DELAY_MS = 600L
 
+/** Number of pager pages; the route's day is in the middle, so there is room on both sides. */
+private const val PAGES = 2001
+private const val MID = PAGES / 2
+
+/** Wait after the pager comes to rest before it builds the days next to the current one (ms). */
+private const val NEIGHBOUR_DELAY_MS = 250L
+
 // Port of frontend/js/views/heute.js: one school day with lessons, notices, tasks and the footer.
 
-/** #/heute?date=YYYY-MM-DD (no date: the server picks the day). */
+/**
+ * #/heute?date=YYYY-MM-DD (no date: the server picks the day).
+ * The days are pages of a horizontal pager: a swipe or an arrow shows the next school day,
+ * and the days next to the current one are built before, so that nothing is empty during a swipe.
+ */
 @Composable
 fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
-    val path = "/overview" + query("date" to route["date"])
-    // The stored answer shows at once while the new one loads (no skeleton on a day change).
-    // Only an answer from today: an older one would call the wrong day "Heute".
-    val stored = remember(route) { AppContainer.api.cached<OverviewDto>(path)?.takeIf { it.today == todayIso() } }
-    var data by remember(route) { mutableStateOf(stored) }
-    var error by remember(route) { mutableStateOf<Exception?>(null) }
-    // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
-    var gen by remember(route) { mutableIntStateOf(0) }
-    val context = LocalContext.current
+    val pager = rememberPagerState(initialPage = MID) { PAGES }
+    // Date of each page that is known: the route's day, then prev/next from each loaded day. "" = the server's day.
+    val dates = remember(route) { mutableStateMapOf(MID to route["date"].orEmpty()) }
+    val scope = rememberCoroutineScope()
+    val step: (Int) -> Unit = { d ->
+        val target = pager.currentPage + d
+        if (dates[target] != null) scope.launch { pager.animateScrollToPage(target) }
+    }
 
-    LaunchedEffect(route, nav.renderTick) {
+    // A tap on the Heute tab while Heute shows: back to the route's day.
+    LaunchedEffect(nav.reselectTick) {
+        if (pager.currentPage != MID) pager.animateScrollToPage(MID)
+    }
+
+    // The neighbours are built after the screen first comes to rest (not in the first frame), then they stay.
+    var beyond by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pager.isScrollInProgress) {
+        if (!pager.isScrollInProgress) {
+            delay(NEIGHBOUR_DELAY_MS)
+            beyond = 1
+        }
+    }
+
+    val shellReport = LocalScrollReporter.current
+    HorizontalPager(
+        pager,
+        Modifier.fillMaxSize(),
+        beyondViewportPageCount = beyond,
+        key = { it },
+    ) { page ->
+        val date = dates[page]
+        val current = page == pager.settledPage
+        // Only the current day sets the border of the top bar.
+        CompositionLocalProvider(LocalScrollReporter provides if (current) shellReport else { _: Boolean -> }) {
+            if (date == null) {
+                Page { item(key = "skeleton") { SkeletonPage(5) } }
+            } else {
+                HeuteDay(
+                    date = date,
+                    widget = page == MID && date.isEmpty(),
+                    nav = nav,
+                    onLoaded = { d ->
+                        if (d.prev_school_day.isNotEmpty()) dates.putIfAbsent(page - 1, d.prev_school_day)
+                        if (d.following_school_day.isNotEmpty()) dates.putIfAbsent(page + 1, d.following_school_day)
+                    },
+                    onStep = step,
+                    onToday = {
+                        if (route["date"].isNullOrEmpty()) scope.launch { pager.animateScrollToPage(MID) }
+                        else nav.navigate("#/heute")
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** One school day of the pager: loads it (stored answer first) and shows it as a lazy list. */
+@Composable
+private fun HeuteDay(
+    date: String,
+    widget: Boolean,
+    nav: AppNavigator,
+    onLoaded: (OverviewDto) -> Unit,
+    onStep: (Int) -> Unit,
+    onToday: () -> Unit,
+) {
+    val path = "/overview" + query("date" to date)
+    // The stored answer shows at once while the new one loads.
+    // Only an answer from today: an older one would call the wrong day "Heute".
+    val stored = remember(date) { AppContainer.api.cached<OverviewDto>(path)?.takeIf { it.today == todayIso() } }
+    var data by remember(date) { mutableStateOf(stored) }
+    var error by remember(date) { mutableStateOf<Exception?>(null) }
+    // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
+    var gen by remember(date) { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val loadedNow by rememberUpdatedState(onLoaded)
+
+    LaunchedEffect(stored) { stored?.let { loadedNow(it) } }
+    LaunchedEffect(date, nav.renderTick) {
         // After an error the retry shows the skeleton again. A plain reload keeps the old page until the new data is there.
         if (error != null) {
             error = null
             data = null
         }
         try {
-            data = AppContainer.api.get<OverviewDto>(path)
+            val fresh = AppContainer.api.get<OverviewDto>(path)
+            data = fresh
             gen++
+            loadedNow(fresh)
             // Same answer as the widget's: it can use the new data at once.
-            if (route["date"].isNullOrEmpty()) WidgetRefresh.poke(context)
+            if (widget) WidgetRefresh.poke(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -135,43 +211,15 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
         }
     }
 
-    // A lazy list: only the visible part of the day is built, so a day change needs less work in its first frame.
+    // A lazy list: only the visible part of the day is built.
     val loaded = data
     val live = if (loaded != null) rememberHeuteLive(loaded, gen) else null
-
-    // A horizontal swipe goes to the previous or the next school day, like the tabs in Aufgaben.
-    val scope = rememberCoroutineScope()
-    val drag = remember { Animatable(0f) }
-    val swipeMin = with(LocalDensity.current) { 72.dp.toPx() }
-    val swipe = Modifier.draggable(
-        orientation = Orientation.Horizontal,
-        enabled = loaded != null,
-        state = rememberDraggableState { delta ->
-            val d = loaded ?: return@rememberDraggableState
-            // Without a day on that side the page moves less.
-            val edge = (delta > 0 && d.prev_school_day.isEmpty()) || (delta < 0 && d.following_school_day.isEmpty())
-            scope.launch { drag.snapTo(drag.value + if (edge) delta * 0.25f else delta * 0.5f) }
-        },
-        onDragStopped = { velocity ->
-            val d = loaded
-            val moved = drag.value
-            val target = when {
-                d == null -> null
-                moved < -swipeMin / 2 || velocity < -1200f -> d.following_school_day
-                moved > swipeMin / 2 || velocity > 1200f -> d.prev_school_day
-                else -> null
-            }
-            if (!target.isNullOrEmpty()) nav.navigate("#/heute" + query("date" to target))
-            else drag.animateTo(0f, tween(SWIPE_BACK_MS, easing = Motion.ease))
-        },
-    )
-
-    Page(swipe.graphicsLayer { translationX = drag.value }) {
+    Page {
         val failed = error
         when {
             failed != null -> item(key = "error") { ErrorState(failed, { nav.rerender() }) }
             loaded == null || live == null -> item(key = "skeleton") { SkeletonPage(5) }
-            else -> heuteItems(loaded, gen, live, nav)
+            else -> heuteItems(loaded, gen, live, nav, onStep, onToday)
         }
     }
 }
@@ -252,7 +300,14 @@ private fun rememberHeuteLive(data: OverviewDto, gen: Int): HeuteLive {
 
 /** The day as list items, in the order of heute.js. Each block is one item with a fixed key. */
 @OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.heuteItems(data: OverviewDto, gen: Int, live: HeuteLive, nav: AppNavigator) {
+private fun LazyListScope.heuteItems(
+    data: OverviewDto,
+    gen: Int,
+    live: HeuteLive,
+    nav: AppNavigator,
+    onStep: (Int) -> Unit,
+    onToday: () -> Unit,
+) {
     val day = data.day
     val isToday = day.date == data.today
     val showBus = isToday && day.school_day
@@ -272,7 +327,7 @@ private fun LazyListScope.heuteItems(data: OverviewDto, gen: Int, live: HeuteLiv
                     if (!isToday) {
                         Text(
                             "Zu heute",
-                            center.tap { nav.navigate("#/heute") },
+                            center.tap(onClick = onToday),
                             color = c.ink,
                             textDecoration = TextDecoration.Underline,
                         )
@@ -281,8 +336,8 @@ private fun LazyListScope.heuteItems(data: OverviewDto, gen: Int, live: HeuteLiv
             },
             actions = {
                 Stepper(
-                    onPrev = { nav.navigate("#/heute" + query("date" to data.prev_school_day)) },
-                    onNext = { nav.navigate("#/heute" + query("date" to data.following_school_day)) },
+                    onPrev = { onStep(-1) },
+                    onNext = { onStep(1) },
                     prevLabel = stepLabel("Vorheriger Schultag", data.prev_school_day),
                     nextLabel = stepLabel("Nächster Schultag", data.following_school_day),
                 )
