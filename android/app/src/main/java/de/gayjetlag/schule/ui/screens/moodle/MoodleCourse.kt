@@ -27,7 +27,6 @@ import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.ScrollPage
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.ToastKind
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import kotlinx.coroutines.CancellationException
@@ -44,7 +43,7 @@ fun CourseView(detail: MoodleCourseDetail, nav: AppNavigator) {
 
     ScrollPage {
         BackLink("Kurse") { nav.navigate("#/moodle?tab=kurse") }
-        CourseHead(course.name, Modifier.reveal(0)) {
+        CourseHead(course.name, Modifier) {
             Button(
                 "Aktualisieren",
                 {
@@ -68,17 +67,17 @@ fun CourseView(detail: MoodleCourseDetail, nav: AppNavigator) {
             )
             PinButton(course.selected, course.name, course.id !in pins.busy) { pins.toggle(course) }
         }
-        MutedText(courseStateLine(course.selected, detail.checked_at), Modifier.reveal(0), bottom = 0.dp)
+        MutedText(courseStateLine(course.selected, detail.checked_at), Modifier, bottom = 0.dp)
         if (detail.sections.isEmpty()) {
             EmptyState("Leer", Modifier.padding(top = 15.dp), text = "In diesem Kurs ist nichts sichtbar.")
         }
-        detail.sections.forEachIndexed { i, s -> CourseSection(course.id, s, i, files, nav) }
+        detail.sections.forEach { s -> CourseSection(course.id, s, files, nav) }
     }
 }
 
 @Composable
-private fun CourseSection(courseId: Long, s: MoodleSection, index: Int, files: FileActions, nav: AppNavigator) {
-    MdlSection(s.name, Modifier.reveal(minOf(index, 8))) {
+private fun CourseSection(courseId: Long, s: MoodleSection, files: FileActions, nav: AppNavigator) {
+    MdlSection(s.name) {
         if (!s.summary.isNullOrEmpty()) TextBlock(s.summary, collapse = true, color = SchulTheme.colors.muted)
         // The web draws an empty bordered list here when there is nothing; this port leaves it out.
         if (s.modules.isNotEmpty() || s.links.isNotEmpty()) {

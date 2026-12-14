@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,13 +39,11 @@ import de.gayjetlag.schule.ui.components.LinkButton
 import de.gayjetlag.schule.ui.components.MiniWeekList
 import de.gayjetlag.schule.ui.components.MiniWeekRow
 import de.gayjetlag.schule.ui.components.Page
-import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.Stepper
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.ViewHead
 import de.gayjetlag.schule.ui.components.dashedBorder
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.screens.heute.editCourse
 import de.gayjetlag.schule.ui.theme.LocalReducedMotion
@@ -119,15 +116,13 @@ fun WocheScreen(route: HashRoute, nav: AppNavigator) {
         if (reduced) list.scrollToItem(target, offset) else list.animateScrollToItem(target, offset)
     }
 
-    CompositionLocalProvider(LocalRevealEnabled provides (stored == null)) {
-        Page(state = list) {
-            val failed = error
-            val loaded = data
-            when {
-                failed != null -> item { ErrorState(failed, { nav.rerender() }) }
-                loaded == null -> item { SkeletonPage(5) }
-                else -> weekContent(loaded, nav)
-            }
+    Page(state = list) {
+        val failed = error
+        val loaded = data
+        when {
+            failed != null -> item { ErrorState(failed, { nav.rerender() }) }
+            loaded == null -> item { SkeletonPage(5) }
+            else -> weekContent(loaded, nav)
         }
     }
 }
@@ -138,7 +133,7 @@ private fun LazyListScope.weekContent(data: WeekDto, nav: AppNavigator) {
 
     item(key = "bar") { WeekBar(data, monday, thisMonday, nav) }
     item(key = "head") {
-        ViewHead(weekHeading(monday, thisMonday), Modifier.reveal(0))
+        ViewHead(weekHeading(monday, thisMonday), Modifier)
     }
     data.days.forEachIndexed { i, day ->
         item(key = day.date) {
@@ -158,7 +153,7 @@ private fun LazyListScope.weekContent(data: WeekDto, nav: AppNavigator) {
 private fun WeekBar(data: WeekDto, monday: String, thisMonday: String, nav: AppNavigator) {
     val c = SchulTheme.colors
     DayBar(
-        Modifier.reveal(0),
+        Modifier,
         eyebrow = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val center = Modifier.align(Alignment.CenterVertically)
@@ -190,7 +185,7 @@ private fun WeekBar(data: WeekDto, monday: String, thisMonday: String, nav: AppN
 private fun DayColumn(day: WeekDayDto, isToday: Boolean, index: Int, nav: AppNavigator, modifier: Modifier = Modifier) {
     val c = SchulTheme.colors
     val t = SchulTheme.type
-    Column(modifier.fillMaxWidth().reveal(index)) {
+    Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()

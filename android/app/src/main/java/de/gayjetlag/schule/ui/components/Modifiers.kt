@@ -1,18 +1,13 @@
 package de.gayjetlag.schule.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
@@ -28,7 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.gayjetlag.schule.ui.theme.LocalReducedMotion
 import de.gayjetlag.schule.ui.theme.Motion
-import kotlinx.coroutines.delay
 
 /**
  * Click without ripple (the web has no tap highlight), with an optional press scale
@@ -53,34 +47,6 @@ fun Modifier.tap(
     this
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(source, null, enabled, onClickLabel, role, onClick)
-}
-
-/**
- * List entrance of app.css .reveal: fade in and move up 12dp, 600ms, delay index * 70ms.
- * Plays once per item (saved), and not at all when animations are off.
- */
-/**
- * False: [reveal] shows the content at once. A page sets it for content that it changes in place,
- * for example the body of a tab, so that only the page's own simple transition plays.
- */
-val LocalRevealEnabled = staticCompositionLocalOf { true }
-
-fun Modifier.reveal(index: Int = 0): Modifier = composed {
-    val reduced = LocalReducedMotion.current || !LocalRevealEnabled.current
-    var played by rememberSaveable { mutableStateOf(reduced) }
-    val progress = remember { Animatable(if (played) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!played) {
-            delay(index.coerceAtLeast(0) * Motion.REVEAL_STEP.toLong())
-            progress.animateTo(1f, tween(Motion.REVEAL, easing = Motion.ease))
-            played = true
-        }
-    }
-    graphicsLayer {
-        val p = progress.value
-        alpha = p
-        translationY = (1f - p) * 12.dp.toPx()
-    }
 }
 
 /** Dashed 1dp border like CSS "border: 1px dashed". */

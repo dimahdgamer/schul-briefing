@@ -18,8 +18,6 @@ object Motion {
     /** CSS keyword "ease-in-out". */
     val cssEaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
-    const val REVEAL = 600
-    const val REVEAL_STEP = 70
     const val TOAST_IN = 380
     const val TOAST_OUT = 240
     const val SHEET_IN = 280

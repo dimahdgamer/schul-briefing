@@ -35,7 +35,6 @@ import de.gayjetlag.schule.ui.components.ListRow
 import de.gayjetlag.schule.ui.components.Section
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.Tone
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.Radii
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.daysBetween
@@ -54,11 +53,11 @@ internal fun ExamsTab(data: ExamsPage, nav: AppNavigator) {
         IconButton("plus", "Klausur eintragen", { editExam(null, nav, scope) }, bordered = true)
     }) {
         if (upcoming.isEmpty() && past.isEmpty()) {
-            EmptyState("Keine Arbeiten", Modifier.reveal(0), text = "Noch nichts eingetragen.")
+            EmptyState("Keine Arbeiten", Modifier, text = "Noch nichts eingetragen.")
         } else {
             if (upcoming.isNotEmpty()) {
                 ListGroup {
-                    upcoming.forEachIndexed { i, e -> key(e.id, i) { ExamCard(e, today, Modifier.reveal(i)) { edit(e) } } }
+                    upcoming.forEachIndexed { i, e -> key(e.id, i) { ExamCard(e, today, Modifier) { edit(e) } } }
                 }
             } else {
                 EmptyState("Nichts in Sicht", text = "Keine kommenden Arbeiten.")

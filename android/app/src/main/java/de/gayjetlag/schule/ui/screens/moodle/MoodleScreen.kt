@@ -52,7 +52,6 @@ import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.ToastKind
 import de.gayjetlag.schule.ui.components.UnderlineTabs
 import de.gayjetlag.schule.ui.components.confirm
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.SchulTheme
@@ -122,10 +121,10 @@ fun MoodleScreen(route: HashRoute, nav: AppNavigator) {
 @Composable
 private fun NotAvailable() {
     ScrollPage {
-        PageHead("Moodle", Modifier.reveal(0))
+        PageHead("Moodle", Modifier)
         EmptyState(
             "Nicht eingerichtet",
-            Modifier.reveal(0),
+            Modifier,
             text = "Für diese App ist kein Moodle hinterlegt (MOODLE_URL in der .env).",
         )
     }
@@ -168,8 +167,8 @@ private fun ConnectView(status: MoodleStatus, nav: AppNavigator) {
     }
 
     ScrollPage {
-        PageHead("Moodle", Modifier.reveal(0))
-        Card(Modifier.reveal(0), pad = true) {
+        PageHead("Moodle", Modifier)
+        Card(Modifier, pad = true) {
             Text(
                 if (status.needs_login) "Die Moodle-Anmeldung ist abgelaufen. Bitte melde dich neu an."
                 else "Verbinde dein Moodle-Konto. Danach siehst du hier deine Fristen, Kurse und Dateien.",
@@ -237,7 +236,7 @@ private fun ListView(data: MoodleOverview, tabParam: String?, nav: AppNavigator)
     var refreshing by remember { mutableStateOf(false) }
 
     ScrollPage {
-        PageHead("Moodle", Modifier.reveal(0), actions = {
+        PageHead("Moodle", Modifier, actions = {
             Button(
                 "Aktualisieren",
                 {
@@ -264,7 +263,7 @@ private fun ListView(data: MoodleOverview, tabParam: String?, nav: AppNavigator)
             listOf(TabItem("fristen", "Fristen", data.deadlines.size), TabItem("kurse", "Kurse")),
             tab,
             { key -> if (key != tab) nav.navigate(if (key == "kurse") "#/moodle?tab=kurse" else "#/moodle") },
-            Modifier.reveal(0),
+            Modifier,
         )
         if (tab == "kurse") {
             CoursesView(data, nav)
@@ -278,11 +277,11 @@ private fun ListView(data: MoodleOverview, tabParam: String?, nav: AppNavigator)
 @Composable
 private fun DeadlinesView(data: MoodleOverview, nav: AppNavigator) {
     if (data.deadlines.isEmpty()) {
-        EmptyState("Nichts offen", Modifier.reveal(0), text = "In Moodle ist gerade keine Abgabe fällig.")
+        EmptyState("Nichts offen", Modifier, text = "In Moodle ist gerade keine Abgabe fällig.")
         return
     }
     groupDeadlines(data.deadlines, data.today).forEachIndexed { gi, (key, items) ->
-        MdlSection(groupLabel(key, data.today), Modifier.reveal(gi), top = if (gi == 0) 10.dp else 28.dp) {
+        MdlSection(groupLabel(key, data.today), Modifier, top = if (gi == 0) 10.dp else 28.dp) {
             ListGroup {
                 items.forEach { d -> DeadlineRow(d, key, data.today, nav) }
             }
@@ -344,13 +343,13 @@ class PinToggle(private val nav: AppNavigator, private val scope: kotlinx.corout
 @Composable
 private fun CoursesView(data: MoodleOverview, nav: AppNavigator) {
     if (data.courses.isEmpty()) {
-        EmptyState("Keine Kurse", Modifier.reveal(0), text = "Du bist in Moodle in keinem Kurs eingeschrieben.")
+        EmptyState("Keine Kurse", Modifier, text = "Du bist in Moodle in keinem Kurs eingeschrieben.")
         return
     }
     val pins = rememberPinToggle(nav)
     val pinned = data.courses.filter { it.selected }
     val rest = data.courses.filter { !it.selected }
-    MdlSection("Automatisch aktualisiert", Modifier.reveal(0), aside = "${pinned.size} von ${data.status.max_selected}", top = 10.dp) {
+    MdlSection("Automatisch aktualisiert", Modifier, aside = "${pinned.size} von ${data.status.max_selected}", top = 10.dp) {
         if (pinned.isNotEmpty()) {
             ListGroup { pinned.forEach { CourseRow(it, pins, nav) } }
         } else {
@@ -363,7 +362,7 @@ private fun CoursesView(data: MoodleOverview, nav: AppNavigator) {
         }
     }
     if (rest.isNotEmpty()) {
-        MdlSection("Weitere Kurse", Modifier.reveal(0), aside = rest.size.toString()) {
+        MdlSection("Weitere Kurse", Modifier, aside = rest.size.toString()) {
             MutedText("Werden erst beim Öffnen geladen.", top = 5.dp)
             ListGroup { rest.forEach { CourseRow(it, pins, nav) } }
         }

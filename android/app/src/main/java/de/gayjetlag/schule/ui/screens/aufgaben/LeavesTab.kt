@@ -22,7 +22,6 @@ import de.gayjetlag.schule.ui.components.ListRow
 import de.gayjetlag.schule.ui.components.Section
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.Tone
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 
 @Composable
@@ -38,7 +37,7 @@ internal fun LeavesTab(data: OwnData, nav: AppNavigator) {
         // The aside and the button sit under the text, so the dates keep the full width on phones.
         ListRow(
             title = leaveDates(l),
-            modifier = Modifier.reveal(i),
+            modifier = Modifier,
             sub = leaveSub(l),
             icon = "door-open",
             iconTone = Tone.Blue,
@@ -64,7 +63,7 @@ internal fun LeavesTab(data: OwnData, nav: AppNavigator) {
     }) {
         if (upcoming.isEmpty() && past.isEmpty()) {
             EmptyState(
-                "Keine Beurlaubungen", Modifier.reveal(0),
+                "Keine Beurlaubungen", Modifier,
                 text = "Trage ein, wenn die Schule dich freistellt. Dann gibt es an diesen Tagen kein Briefing.",
             )
         } else {

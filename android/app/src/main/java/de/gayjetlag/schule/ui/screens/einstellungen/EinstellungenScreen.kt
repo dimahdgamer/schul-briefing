@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,7 +19,6 @@ import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.nav.HashRoute
 import de.gayjetlag.schule.net.dto.BellDto
-import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.net.dto.BellHour
 import de.gayjetlag.schule.net.dto.FriendsDto
 import de.gayjetlag.schule.net.dto.IcalLinks
@@ -34,7 +32,6 @@ import de.gayjetlag.schule.ui.components.ErrorState
 import de.gayjetlag.schule.ui.components.PageHead
 import de.gayjetlag.schule.ui.components.ScrollPage
 import de.gayjetlag.schule.ui.components.SkeletonPage
-import de.gayjetlag.schule.ui.components.reveal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -116,15 +113,13 @@ fun EinstellungenScreen(route: HashRoute, nav: AppNavigator) {
     val beforeReload: suspend () -> Unit = { store?.flush() }
     val d = data
     val st = store
-    CompositionLocalProvider(LocalRevealEnabled provides (stored == null)) {
     ScrollPage {
         when {
             d == null && error != null -> ErrorState(error!!, { nav.rerender() })
             d == null || st == null -> SkeletonPage(6)
             else -> {
-                PageHead("Einstellungen", Modifier.reveal(0))
-                var i = 1
-                Group("benachrichtigungen", "Benachrichtigungen", i++) {
+                PageHead("Einstellungen", Modifier)
+                Group("benachrichtigungen", "Benachrichtigungen") {
                     NotificationsGroup(st, push, d.devices) {
                         scope.launch {
                             beforeReload()
@@ -132,20 +127,20 @@ fun EinstellungenScreen(route: HashRoute, nav: AppNavigator) {
                         }
                     }
                 }
-                Group("briefing", "Morgen-Briefing", i++) { BriefingGroup(st, d.bell) }
-                Group("bus", "Bus-Check", i++) { BusGroup(st, d.bell) }
-                Group("schriftlich", "Schriftliche Fächer", i++) { WrittenGroup(st, d.own.subjects) }
-                Group("erinnerungen", "Klausur-Erinnerungen", i++) { RemindersGroup(st) }
-                Group("abruf", "Abruf", i++) { PollGroup(st) }
-                Group("kalender", "Kalender-Abo", i++) { CalendarGroup(d.ical, nav) }
-                Group("unterricht", "Eigener Unterricht", i++) { CoursesGroup(d.own.courses, nav) }
+                Group("briefing", "Morgen-Briefing") { BriefingGroup(st, d.bell) }
+                Group("bus", "Bus-Check") { BusGroup(st, d.bell) }
+                Group("schriftlich", "Schriftliche Fächer") { WrittenGroup(st, d.own.subjects) }
+                Group("erinnerungen", "Klausur-Erinnerungen") { RemindersGroup(st) }
+                Group("abruf", "Abruf") { PollGroup(st) }
+                Group("kalender", "Kalender-Abo") { CalendarGroup(d.ical, nav) }
+                Group("unterricht", "Eigener Unterricht") { CoursesGroup(d.own.courses, nav) }
                 d.friends?.let { friends ->
-                    Group("freunde", "Freunde", i++) { FriendsGroup(friends, nav, beforeReload) }
+                    Group("freunde", "Freunde") { FriendsGroup(friends, nav, beforeReload) }
                 }
-                Group("darstellung", "Darstellung", i++) { ThemeGroup() }
-                Group("konto", "Konto und App", i++) { AccountGroup(d.status, nav, beforeReload) }
+                Group("darstellung", "Darstellung") { ThemeGroup() }
+                Group("konto", "Konto und App") { AccountGroup(d.status, nav, beforeReload) }
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 28.dp).reveal(i),
+                    Modifier.fillMaxWidth().padding(top = 28.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Button("Abmelden", {
@@ -158,13 +153,12 @@ fun EinstellungenScreen(route: HashRoute, nav: AppNavigator) {
             }
         }
     }
-    }
 }
 
 /** One collapsible group; its open state lives in [OpenGroups]. */
 @Composable
-private fun Group(key: String, title: String, index: Int, content: @Composable () -> Unit) {
-    CollapsibleGroup(title, OpenGroups.isOpen(key), { OpenGroups.set(key, it) }, Modifier.reveal(index)) {
+private fun Group(key: String, title: String, content: @Composable () -> Unit) {
+    CollapsibleGroup(title, OpenGroups.isOpen(key), { OpenGroups.set(key, it) }) {
         content()
     }
 }

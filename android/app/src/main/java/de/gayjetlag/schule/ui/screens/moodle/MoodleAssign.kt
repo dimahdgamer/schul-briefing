@@ -50,7 +50,6 @@ import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.ScrollPage
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.confirm
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.Radii
@@ -90,13 +89,13 @@ fun AssignView(a: MoodleAssignment, today: String, form: AssignForm, nav: AppNav
 
     ScrollPage {
         BackLink(a.course.name) { nav.navigate("#/moodle?course=${a.course.id}") }
-        CourseHead(a.name, Modifier.reveal(0))
-        Bento(Modifier.reveal(0)) {
+        CourseHead(a.name, Modifier)
+        Bento(Modifier) {
             MdlTile("Fällig", dueValue(a, today), dueNote(a, today))
             MdlTile("Status", statusLabel(a.status), statusNote(a, today))
         }
         if (!a.text.isNullOrEmpty() || a.files.isNotEmpty() || a.links.isNotEmpty()) {
-            MdlSection("Aufgabe", Modifier.reveal(1)) {
+            MdlSection("Aufgabe", Modifier) {
                 TextBlock(a.text, collapse = false)
                 if (a.files.isNotEmpty() || a.links.isNotEmpty()) {
                     ListGroup {
@@ -107,10 +106,10 @@ fun AssignView(a: MoodleAssignment, today: String, form: AssignForm, nav: AppNav
             }
         }
         if (!a.feedback.isNullOrEmpty()) {
-            MdlSection("Feedback", Modifier.reveal(2)) { TextBlock(a.feedback, collapse = false) }
+            MdlSection("Feedback", Modifier) { TextBlock(a.feedback, collapse = false) }
         }
         if (a.submitted_files.isNotEmpty()) {
-            MdlSection("Deine Abgabe", Modifier.reveal(3)) {
+            MdlSection("Deine Abgabe", Modifier) {
                 if (!closed) MutedText("Haken weg: die Datei wird beim nächsten Abgeben entfernt.", top = 5.dp)
                 ListGroup {
                     a.submitted_files.forEach { f ->
@@ -133,10 +132,10 @@ fun AssignView(a: MoodleAssignment, today: String, form: AssignForm, nav: AppNav
             }
         }
         if (!a.submitted_text.isNullOrEmpty() && closed) {
-            MdlSection("Dein Text", Modifier.reveal(4)) { TextBlock(a.submitted_text, collapse = false) }
+            MdlSection("Dein Text", Modifier) { TextBlock(a.submitted_text, collapse = false) }
         }
         if (closed) {
-            MutedText("Die Abgabe lässt sich nicht mehr ändern.", Modifier.reveal(5))
+            MutedText("Die Abgabe lässt sich nicht mehr ändern.", Modifier)
         } else if (!info.nosubmissions) {
             SubmitForm(a, form, nav, onSubmitted)
         }
@@ -231,7 +230,7 @@ private fun SubmitForm(a: MoodleAssignment, form: AssignForm, nav: AppNavigator,
         }
     }
 
-    MdlSection(if (a.status == "submitted") "Abgabe ändern" else "Abgeben", Modifier.reveal(5)) {
+    MdlSection(if (a.status == "submitted") "Abgabe ändern" else "Abgeben", Modifier) {
         Card(pad = true) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (info.file_enabled) {

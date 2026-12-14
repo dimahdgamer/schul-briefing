@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,7 +55,6 @@ import de.gayjetlag.schule.ui.components.GlanceRow
 import de.gayjetlag.schule.ui.components.Icon
 import de.gayjetlag.schule.ui.components.IconSize
 import de.gayjetlag.schule.ui.components.LessonList
-import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.ui.components.LessonRow
 import de.gayjetlag.schule.ui.components.LinkButton
 import de.gayjetlag.schule.ui.components.ListGroup
@@ -73,7 +71,6 @@ import de.gayjetlag.schule.ui.components.ToastKind
 import de.gayjetlag.schule.ui.components.Tone
 import de.gayjetlag.schule.ui.components.displaySize
 import de.gayjetlag.schule.ui.components.displayTitle
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.SchulTheme
@@ -125,16 +122,13 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
         }
     }
 
-    // Without a stored answer the page plays its reveal animation, with one it shows at once.
-    CompositionLocalProvider(LocalRevealEnabled provides (stored == null)) {
-        ScrollPage {
-            val failed = error
-            val loaded = data
-            when {
-                failed != null -> ErrorState(failed, { nav.rerender() })
-                loaded == null -> SkeletonPage(5)
-                else -> HeuteContent(loaded, gen, nav)
-            }
+    ScrollPage {
+        val failed = error
+        val loaded = data
+        when {
+            failed != null -> ErrorState(failed, { nav.rerender() })
+            loaded == null -> SkeletonPage(5)
+            else -> HeuteContent(loaded, gen, nav)
         }
     }
 }
@@ -190,7 +184,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
 
     // Day bar: relative day, class, demo tag, "Zu heute", and the stepper.
     DayBar(
-        Modifier.reveal(0),
+        Modifier,
         eyebrow = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val center = Modifier.align(Alignment.CenterVertically)
@@ -220,7 +214,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     // Header: "Montag, *7. Dezember*" and the lede.
     val (weekday, rest) = splitLabel(day.label)
     val intro = lede(day)
-    Column(Modifier.fillMaxWidth().reveal(0).padding(top = 4.dp, bottom = 18.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
         Text(
             if (rest != null) displayTitle("$weekday, ", rest) else displayTitle(weekday),
             Modifier.semantics { heading() },
@@ -234,7 +228,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
 
     // Notices
     data.status.last_error?.takeIf { it.isNotEmpty() }?.let { err ->
-        Notice(Modifier.reveal(0).padding(bottom = 18.dp), Tone.Red, "warning-circle") {
+        Notice(Modifier.padding(bottom = 18.dp), Tone.Red, "warning-circle") {
             Text(buildAnnotatedString {
                 withStyle(bold) { append("Letzter Abruf fehlgeschlagen.") }
                 append(" ")
@@ -248,12 +242,12 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
             Tone.Yellow,
             "warning-circle",
             onClick = { nav.navigate("#/aufgaben?tab=fehlzeiten") },
-            modifier = Modifier.reveal(0).padding(bottom = 12.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         )
     }
     if (showLeaves(day)) {
         day.leaves.forEach { l ->
-            Notice(Modifier.reveal(0).padding(bottom = 12.dp), Tone.Blue, "door-open") {
+            Notice(Modifier.padding(bottom = 12.dp), Tone.Blue, "door-open") {
                 Text(buildAnnotatedString {
                     withStyle(bold) { append("Beurlaubt") }
                     append(" · ")
@@ -281,7 +275,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     // Break card (holidays and weekends without lessons)
     val brk = day.brk
     if (brk != null && day.lessons.isEmpty()) {
-        BreakCard(brk.name, Modifier.reveal(1)) {
+        BreakCard(brk.name, Modifier) {
             if (brk.kind != "weekend" && brk.until.length >= 10) {
                 Text("Frei bis ${shortDate(brk.until)}", Modifier.padding(top = 6.dp), color = c.muted)
             }
@@ -295,11 +289,11 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     }
 
     if (day.lessons.isNotEmpty()) {
-        GlanceRow(glanceItems(day), Modifier.reveal(1))
+        GlanceRow(glanceItems(day), Modifier)
         Section(title = "Stunden") {
             LessonsCard(day, clock)
             if (!data.has_courses) {
-                LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.reveal(0).padding(top = 6.dp))
+                LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -324,7 +318,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     HomeworkSection(day, doneOverride, toggle, nav)
     EventsSection(day)
     inboxText(data.unread_letters, data.unread_messages)?.let { text ->
-        Section(Modifier.reveal(9)) {
+        Section(Modifier) {
             Card(pad = true, onClick = { nav.navigate("#/post") }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     RowIcon("envelope-simple", Tone.Blue)
@@ -353,7 +347,7 @@ private fun LessonsCard(day: DayDto, clock: LocalDateTime) {
                     LessonRow(
                         hour = lessonHour(l),
                         subject = l.subject,
-                        modifier = Modifier.reveal(item.index),
+                        modifier = Modifier,
                         clock = l.start,
                         state = l.state,
                         meta = lessonMeta(l),
@@ -383,7 +377,7 @@ private fun EvaSection(
     nav: AppNavigator,
 ) {
     if (day.eva.isEmpty()) return
-    Section(Modifier.reveal(5), title = "EVA-Aufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
+    Section(Modifier, title = "EVA-Aufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
         ListGroup {
             day.eva.forEach { entry ->
                 val tag = evaTag(entry.hour)
@@ -409,7 +403,7 @@ private fun HomeworkSection(
 ) {
     val due = homeworkDue(day)
     if (due.isEmpty()) return
-    Section(Modifier.reveal(6), title = "Hausaufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
+    Section(Modifier, title = "Hausaufgaben", asideLink = "Alle", onAsideLink = { nav.navigate("#/aufgaben") }) {
         ListGroup {
             due.forEach { h -> TaskRow(h, doneOverride[h.id] ?: h.done, toggle, null) }
         }
@@ -429,7 +423,7 @@ private fun TaskRow(h: HomeworkDto, done: Boolean, toggle: (HomeworkDto, Boolean
 private fun ExamsSection(day: DayDto, nextExam: ExamDto?, nav: AppNavigator) {
     val (today, upcoming) = examsToShow(day, nextExam)
     if (today.isEmpty() && upcoming.isEmpty()) return
-    Section(Modifier.reveal(7), title = "Klassenarbeiten") {
+    Section(Modifier, title = "Klassenarbeiten") {
         ListGroup {
             today.forEach { ExamRow(it, day.date, true, nav) }
             upcoming.forEach { ExamRow(it, day.date, false, nav) }
@@ -454,7 +448,7 @@ private fun ExamRow(e: ExamDto, dayIso: String, highlight: Boolean, nav: AppNavi
 @Composable
 private fun EventsSection(day: DayDto) {
     if (day.events.isEmpty()) return
-    Section(Modifier.reveal(8), title = "Termine") {
+    Section(Modifier, title = "Termine") {
         ListGroup {
             day.events.forEach { ev -> TagRow(ev.title, sub = eventSub(ev)) { RowIcon("calendar-dots", Tone.Green) } }
         }

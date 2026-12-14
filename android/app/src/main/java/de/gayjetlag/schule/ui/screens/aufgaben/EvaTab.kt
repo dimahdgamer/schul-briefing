@@ -26,7 +26,6 @@ import de.gayjetlag.schule.ui.components.EvaBar
 import de.gayjetlag.schule.ui.components.Segmented
 import de.gayjetlag.schule.ui.components.Tile
 import de.gayjetlag.schule.ui.components.ToastKind
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.util.plural
 import de.gayjetlag.schule.util.shortDate
@@ -64,11 +63,11 @@ internal fun EvaTab(loaded: EvaStats, compare: EvaCompare, nav: AppNavigator) {
     AufgabenFrame("eva", nav, actions = switch) {
         if (t.eva_hours == 0) {
             val planned = if (data.upcoming_eva != 0) " Geplant: ${plural(data.upcoming_eva, "Stunde", "Stunden")}." else ""
-            EmptyState("Noch keine EVA", Modifier.reveal(0), text = "Seit $since gab es keine EVA-Stunde.$planned")
+            EmptyState("Noch keine EVA", Modifier, text = "Seit $since gab es keine EVA-Stunde.$planned")
             CompareSection(compare, 28.dp, nav, scope)
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EVA_GAP)) {
-                Bento(Modifier.reveal(0)) {
+                Bento(Modifier) {
                     Tile("EVA-Stunden", t.eva_hours.toString(), note = "seit $since")
                     Tile(
                         "Anteil am Unterricht", "${jsNum(t.eva_percent)} %",
@@ -83,7 +82,7 @@ internal fun EvaTab(loaded: EvaStats, compare: EvaCompare, nav: AppNavigator) {
                 val subjectMax = data.by_subject.maxOfOrNull { it.eva } ?: 0
                 val dayMax = data.by_weekday.maxOfOrNull { it.eva } ?: 0
                 val monthMax = data.by_month.maxOfOrNull { it.eva } ?: 0
-                Block("Nach Fach", Modifier.reveal(0), aside = data.by_subject.size.toString()) {
+                Block("Nach Fach", Modifier, aside = data.by_subject.size.toString()) {
                     val extra = data.estimated_until?.let {
                         val until = runCatching { shortDate(it) }.getOrDefault(it)
                         " Die übrigen Stunden vor dem $until sind aus deinem aktuellen Stundenplan hochgerechnet, " +
@@ -92,10 +91,10 @@ internal fun EvaTab(loaded: EvaStats, compare: EvaCompare, nav: AppNavigator) {
                     MutedText("Prozent: Anteil der EVA an allen Stunden des Fachs.$extra", Modifier.padding(top = 5.dp))
                     BarList(data.by_subject.map { evaRow(it.subject, it.eva, it.percent_of_subject, subjectMax) }, 15.dp)
                 }
-                Block("Nach Wochentag", Modifier.reveal(0)) {
+                Block("Nach Wochentag", Modifier) {
                     BarList(data.by_weekday.map { evaRow(it.label, it.eva, it.percent, dayMax) }, 2.dp)
                 }
-                Block("Nach Monat", Modifier.reveal(0)) {
+                Block("Nach Monat", Modifier) {
                     BarList(data.by_month.map { evaRow(monthName(it.month), it.eva, it.percent, monthMax) }, 2.dp)
                 }
                 CompareSection(compare, 0.dp, nav, scope)
@@ -132,7 +131,7 @@ private fun CompareSection(compare: EvaCompare, top: Dp, nav: AppNavigator, scop
         }
     }
     if (!compare.enabled) {
-        Block("Vergleich", Modifier.reveal(0), top = top) {
+        Block("Vergleich", Modifier, top = top) {
             MutedText(
                 "Du kannst deine EVA-Zahlen mit anderen vergleichen. Dafür siehst du die Zahlen der anderen, " +
                     "die mitmachen, und sie sehen deinen Namen und deine Zahlen. Das ist freiwillig, " +
@@ -144,7 +143,7 @@ private fun CompareSection(compare: EvaCompare, top: Dp, nav: AppNavigator, scop
         return
     }
     val max = maxOf(1.0, compare.items.maxOfOrNull { it.eva_percent } ?: 1.0)
-    Block("Vergleich", Modifier.reveal(0), top = top, aside = compare.items.size.toString()) {
+    Block("Vergleich", Modifier, top = top, aside = compare.items.size.toString()) {
         MutedText(
             "Nur das laufende Halbjahr, sortiert nach Anteil der EVA. Jeder wird ab seinem eigenen Start gezählt, vor dem Start der Zählung " +
                 "teils hochgerechnet. Der Vergleich ist deshalb nur ungefähr.",

@@ -42,7 +42,6 @@ import de.gayjetlag.schule.ui.components.Tag
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.Tile
 import de.gayjetlag.schule.ui.components.Tone
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.plural
 import de.gayjetlag.schule.util.shortDate
@@ -71,7 +70,7 @@ internal fun AbsencesTab(data: Absences, onlyAtLoad: Boolean, nav: AppNavigator)
         }
     }) {
         if (!data.available) {
-            EmptyState("Keine Fehlzeiten", Modifier.reveal(0), text = absenceReasonText(data.reason, data.error))
+            EmptyState("Keine Fehlzeiten", Modifier, text = absenceReasonText(data.reason, data.error))
         } else {
             AbsencesBody(data, onlyUnexcused)
         }
@@ -86,7 +85,7 @@ private fun AbsencesBody(data: Absences, onlyUnexcused: Boolean) {
     val done = data.items.filter { !it.unexcused && !it.late }
     val totals = data.totals
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FZ_GAP)) {
-        Bento(Modifier.reveal(0)) {
+        Bento(Modifier) {
             Tile("Fehlstunden", totals.absent.toString(), note = if (totals.total != 0) "von ${totals.total} Stunden" else "dieses Schuljahr")
             Tile(
                 "Unentschuldigt", totals.unexcused.toString(),
@@ -94,9 +93,9 @@ private fun AbsencesBody(data: Absences, onlyUnexcused: Boolean) {
             )
         }
         when {
-            !data.has_list -> MutedText("Deine Schule gibt nur die Statistik frei, keine Einzelliste.", Modifier.reveal(0))
+            !data.has_list -> MutedText("Deine Schule gibt nur die Statistik frei, keine Einzelliste.", Modifier)
             open.isNotEmpty() -> Block("Noch nicht entschuldigt", aside = open.size.toString()) { AbsenceList(open) }
-            else -> Notice("Alle Fehlzeiten sind entschuldigt.", Modifier.reveal(0), tone = Tone.Green, icon = "check")
+            else -> Notice("Alle Fehlzeiten sind entschuldigt.", Modifier, tone = Tone.Green, icon = "check")
         }
         if (!onlyUnexcused && late.isNotEmpty()) {
             Block("Verspätungen", aside = late.size.toString()) {
@@ -120,7 +119,7 @@ private fun AbsencesBody(data: Absences, onlyUnexcused: Boolean) {
 @Composable
 private fun AbsenceList(items: List<Absence>) {
     ListGroup {
-        items.forEachIndexed { i, a -> key(a.id, i) { AbsenceRow(a, Modifier.reveal(i)) } }
+        items.forEachIndexed { i, a -> key(a.id, i) { AbsenceRow(a, Modifier) } }
     }
 }
 

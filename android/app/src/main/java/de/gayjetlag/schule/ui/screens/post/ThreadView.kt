@@ -79,7 +79,6 @@ import de.gayjetlag.schule.ui.components.ScrollPage
 import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.ToastKind
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.Radii
@@ -316,9 +315,9 @@ private fun ThreadContent(
 
     val meta = threadMeta(thread)
     Page(state = listState) {
-        item(key = "back") { BackToPost(nav, Modifier.reveal(0)) }
+        item(key = "back") { BackToPost(nav, Modifier) }
         item(key = "title") {
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp, bottom = 14.dp).reveal(0)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = 6.dp, bottom = 14.dp)) {
                 Text(thread.subject, Modifier.semantics { heading() }, style = t.threadTitle, color = c.ink)
             }
         }
@@ -326,7 +325,7 @@ private fun ThreadContent(
             if (meta.isNotEmpty()) {
                 Text(
                     meta,
-                    Modifier.padding(bottom = 20.dp).reveal(0),
+                    Modifier.padding(bottom = 20.dp),
                     style = t.body.copy(fontSize = 13.5.sp),
                     color = c.muted,
                 )

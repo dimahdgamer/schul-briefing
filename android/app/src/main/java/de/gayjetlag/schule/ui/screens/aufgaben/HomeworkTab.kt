@@ -34,7 +34,6 @@ import de.gayjetlag.schule.ui.components.Section
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.ToastKind
 import de.gayjetlag.schule.ui.components.Tone
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import kotlinx.coroutines.CancellationException
@@ -94,7 +93,7 @@ internal fun HomeworkTab(data: HomeworkPage, hideDoneAtLoad: Boolean, nav: AppNa
         )
     }) {
         if (visible.isEmpty()) {
-            EmptyState("Nichts zu tun", Modifier.reveal(0), text = homeworkEmptyText(hideDone, window.size))
+            EmptyState("Nichts zu tun", Modifier, text = homeworkEmptyText(hideDone, window.size))
         } else homeworkGroups(visible, today).forEachIndexed { gi, group ->
             // The first block sits 28dp below the tabs, as with CSS margin collapsing
             val first = if (gi == 0) Modifier.pullUp(18.dp) else Modifier
@@ -108,10 +107,10 @@ internal fun HomeworkTab(data: HomeworkPage, hideDoneAtLoad: Boolean, nav: AppNa
                     // Older items are mostly done or over: closed, so the open ones stay on top
                     CollapsibleGroup(
                         group.label, olderOpen, { olderOpen = it },
-                        first.reveal(gi), meta = group.items.size.toString(), section = true,
+                        first, meta = group.items.size.toString(), section = true,
                     ) { DividedColumn(Modifier.fillMaxWidth()) { rows() } }
                 } else {
-                    Section(first.reveal(gi), title = group.label, aside = group.items.size.toString()) {
+                    Section(first, title = group.label, aside = group.items.size.toString()) {
                         ListGroup { rows() }
                     }
                 }

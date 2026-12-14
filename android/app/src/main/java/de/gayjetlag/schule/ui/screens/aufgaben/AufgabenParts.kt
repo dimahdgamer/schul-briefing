@@ -56,7 +56,6 @@ import de.gayjetlag.schule.ui.components.TabItem
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.Tone
 import de.gayjetlag.schule.ui.components.UnderlineTabs
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.components.tap
 import de.gayjetlag.schule.ui.theme.SchulTheme
 
@@ -86,8 +85,8 @@ internal fun AufgabenFrame(
         return
     }
     Column(Modifier.fillMaxWidth()) {
-        AufgabenHead(Modifier.reveal(0), actions)
-        AufgabenTabs(tab, { if (it != tab) nav.navigate(tabHash(it), replace = true) }, Modifier.reveal(0))
+        AufgabenHead(Modifier, actions)
+        AufgabenTabs(tab, { if (it != tab) nav.navigate(tabHash(it), replace = true) }, Modifier)
         content()
     }
 }

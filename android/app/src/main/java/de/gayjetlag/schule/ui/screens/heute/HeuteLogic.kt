@@ -68,7 +68,7 @@ fun lessonHour(lesson: LessonDto): String =
     if (lesson.state == "exam") lesson.exam_type.ifEmpty { "K" }.take(1).uppercase()
     else lesson.hour.ifEmpty { "–" }
 
-/** One entry of the lesson list: a lesson (with its index for the reveal delay) or a gap row. */
+/** One entry of the lesson list: a lesson (with its index) or a gap row. */
 sealed interface LessonItem {
     data class Lesson(val lesson: LessonDto, val index: Int) : LessonItem
     data class Gap(val text: String) : LessonItem

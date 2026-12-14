@@ -36,7 +36,6 @@ import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.Tag
 import de.gayjetlag.schule.ui.components.Text
 import de.gayjetlag.schule.ui.components.Tone
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.timeAgo
 import kotlinx.coroutines.CancellationException
@@ -83,15 +82,15 @@ private fun InboxList(inbox: Inbox, nav: AppNavigator) {
     val t = SchulTheme.type
     val unread = unreadTotal(inbox.threads, inbox.letters)
     ScrollPage {
-        PageHead("Post", Modifier.reveal(0), aside = if (unread > 0) "$unread ungelesen" else null)
-        Section(Modifier.reveal(1), title = "Nachrichten", aside = inbox.threads.size.toString()) {
+        PageHead("Post", Modifier, aside = if (unread > 0) "$unread ungelesen" else null)
+        Section(Modifier, title = "Nachrichten", aside = inbox.threads.size.toString()) {
             if (inbox.threads.isEmpty()) {
                 EmptyState(null, text = "Keine Nachrichten vorhanden.")
             } else {
                 ListGroup { inbox.threads.take(30).forEach { ThreadRow(it, nav) } }
             }
         }
-        Section(Modifier.reveal(2), title = "Elternbriefe", aside = inbox.letters.size.toString()) {
+        Section(Modifier, title = "Elternbriefe", aside = inbox.letters.size.toString()) {
             if (inbox.letters.isEmpty()) {
                 EmptyState(null, text = "Keine Briefe vorhanden.")
             } else {

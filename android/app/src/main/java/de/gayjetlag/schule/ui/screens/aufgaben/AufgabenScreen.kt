@@ -48,9 +48,7 @@ import de.gayjetlag.schule.net.dto.HomeworkPage
 import de.gayjetlag.schule.net.dto.OwnData
 import de.gayjetlag.schule.ui.components.ErrorState
 import de.gayjetlag.schule.ui.components.ScrollPage
-import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.ui.components.SkeletonPage
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -104,8 +102,6 @@ private suspend fun storedTab(tab: String): TabData? {
 @Composable
 fun AufgabenScreen(route: HashRoute, nav: AppNavigator) {
     var tab by rememberSaveable(route) { mutableStateOf(tabOf(route["tab"])) }
-    // After the first tab change, the bodies do not play their reveal animation again.
-    var switched by rememberSaveable(route) { mutableStateOf(false) }
     val loaded = remember(route) { mutableStateMapOf<String, TabData>() }
     var failed by remember(route) { mutableStateOf<Pair<String, Exception>?>(null) }
     val chrome = remember(route) { AufgabenChrome() }
@@ -114,7 +110,7 @@ fun AufgabenScreen(route: HashRoute, nav: AppNavigator) {
     // Horizontal offset of the body while a finger drags it (px).
     val drag = remember { Animatable(0f) }
     val swipeMin = with(LocalDensity.current) { 72.dp.toPx() }
-    val select: (String) -> Unit = { if (it != tab) { tab = it; switched = true } }
+    val select: (String) -> Unit = { if (it != tab) tab = it }
 
     LaunchedEffect(tab, nav.renderTick) {
         failed = null
@@ -158,8 +154,8 @@ fun AufgabenScreen(route: HashRoute, nav: AppNavigator) {
             loaded.isEmpty() -> SkeletonPage(4)
             else -> CompositionLocalProvider(LocalAufgabenChrome provides chrome) {
                 Column(Modifier.fillMaxWidth()) {
-                    AufgabenHead(Modifier.reveal(0), chrome.actions[tab])
-                    AufgabenTabs(tab, select, Modifier.reveal(0))
+                    AufgabenHead(Modifier, chrome.actions[tab])
+                    AufgabenTabs(tab, select, Modifier)
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = drag.value },
@@ -176,14 +172,12 @@ fun AufgabenScreen(route: HashRoute, nav: AppNavigator) {
                         },
                         label = "tab",
                     ) { t ->
-                        CompositionLocalProvider(LocalRevealEnabled provides !switched) {
-                            Column(Modifier.fillMaxWidth()) {
-                                val d = loaded[t]
-                                when {
-                                    d != null -> TabBody(d, nav)
-                                    error != null && error.first == t -> ErrorState(error.second, { nav.rerender() })
-                                    else -> BodySkeleton()
-                                }
+                        Column(Modifier.fillMaxWidth()) {
+                            val d = loaded[t]
+                            when {
+                                d != null -> TabBody(d, nav)
+                                error != null && error.first == t -> ErrorState(error.second, { nav.rerender() })
+                                else -> BodySkeleton()
                             }
                         }
                     }

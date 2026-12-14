@@ -39,7 +39,6 @@ import de.gayjetlag.schule.ui.components.ButtonKind
 import de.gayjetlag.schule.ui.components.Logo
 import de.gayjetlag.schule.ui.components.PasswordField
 import de.gayjetlag.schule.ui.components.Text
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.greeting
 import kotlinx.coroutines.CancellationException
@@ -91,7 +90,7 @@ fun LoginScreen(nav: AppNavigator) {
             .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().reveal(0)) {
+        Column(Modifier.widthIn(max = 380.dp).fillMaxWidth()) {
             Logo(48.dp)
             Text(
                 hello,
