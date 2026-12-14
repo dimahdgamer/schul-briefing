@@ -87,6 +87,21 @@ class Api(
     inline fun <reified T> cached(path: String): T? =
         cache.read(path)?.let { runCatching { json.decodeFromString<T>(it.decodeToString()) }.getOrNull() }
 
+    /**
+     * Loads a GET answer into the cache in the background, so that a later screen shows it at once.
+     * Does nothing when the stored answer is younger than [maxAgeMs]. Errors are ignored.
+     */
+    suspend inline fun <reified T> prefetch(path: String, maxAgeMs: Long = 60_000L) {
+        val at = cachedAt(path)
+        if (at != null && System.currentTimeMillis() - at < maxAgeMs) return
+        try {
+            get<T>(path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     /** Time of the last stored GET answer for this path in epoch milliseconds, or null. */
     fun cachedAt(path: String): Long? = cache.storedAt(path)
 

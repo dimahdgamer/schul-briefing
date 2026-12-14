@@ -75,7 +75,11 @@ private sealed interface MoodleLoad {
 fun MoodleScreen(route: HashRoute, nav: AppNavigator) {
     val courseId = digitsOrNull(route["course"])
     val cmid = if (courseId != null) digitsOrNull(route["assign"]) else null
-    var state by remember(route) { mutableStateOf<MoodleLoad>(MoodleLoad.Loading) }
+    // The overview shows from the stored answer at once; a course or an assignment loads first.
+    var state by remember(route) {
+        val stored = if (courseId == null) AppContainer.api.cached<MoodleOverview>("/moodle") else null
+        mutableStateOf<MoodleLoad>(stored?.let { MoodleLoad.Ready(it, null, null) } ?: MoodleLoad.Loading)
+    }
     // A new generation makes the submission form empty (after a successful submit).
     var formGen by remember(route) { mutableIntStateOf(0) }
     val form = remember(courseId, cmid, formGen) { AssignForm() }

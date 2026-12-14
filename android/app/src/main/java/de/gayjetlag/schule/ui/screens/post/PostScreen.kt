@@ -56,15 +56,18 @@ fun PostScreen(route: HashRoute, nav: AppNavigator) {
 
 @Composable
 private fun InboxView(route: HashRoute, nav: AppNavigator) {
-    var load by remember { mutableStateOf<ListLoad>(ListLoad.Loading) }
+    var load by remember {
+        mutableStateOf<ListLoad>(AppContainer.api.cached<Inbox>("/inbox")?.let { ListLoad.Ready(it) } ?: ListLoad.Loading)
+    }
     LaunchedEffect(route, nav.renderTick) {
-        load = ListLoad.Loading
-        load = try {
-            ListLoad.Ready(AppContainer.api.get<Inbox>("/inbox"))
+        // A stored or older page stays until the new answer is there.
+        if (load is ListLoad.Failed) load = ListLoad.Loading
+        try {
+            load = ListLoad.Ready(AppContainer.api.get<Inbox>("/inbox"))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ListLoad.Failed(e)
+            if (load !is ListLoad.Ready) load = ListLoad.Failed(e)
         }
     }
     when (val l = load) {

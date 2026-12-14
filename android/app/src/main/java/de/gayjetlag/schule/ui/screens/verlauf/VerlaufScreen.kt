@@ -55,16 +55,19 @@ private sealed interface Load {
 /** Port of frontend/js/views/verlauf.js: the history of changes and notifications. */
 @Composable
 fun VerlaufScreen(route: HashRoute, nav: AppNavigator) {
-    var load by remember { mutableStateOf<Load>(Load.Loading) }
     var gen by remember { mutableStateOf(0) }
+    var load by remember {
+        mutableStateOf<Load>(AppContainer.api.cached<VerlaufPage>("/events?limit=$LIMIT")?.let { Load.Ready(it, ++gen) } ?: Load.Loading)
+    }
     LaunchedEffect(route, nav.renderTick) {
-        load = Load.Loading
-        load = try {
-            Load.Ready(AppContainer.api.get<VerlaufPage>("/events?limit=$LIMIT"), ++gen)
+        // A stored or older page stays until the new answer is there.
+        if (load is Load.Failed) load = Load.Loading
+        try {
+            load = Load.Ready(AppContainer.api.get<VerlaufPage>("/events?limit=$LIMIT"), ++gen)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Load.Failed(e)
+            if (load !is Load.Ready) load = Load.Failed(e)
         }
     }
     when (val l = load) {

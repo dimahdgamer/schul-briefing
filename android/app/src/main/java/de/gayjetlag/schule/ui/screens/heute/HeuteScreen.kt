@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +56,7 @@ import de.gayjetlag.schule.ui.components.GlanceRow
 import de.gayjetlag.schule.ui.components.Icon
 import de.gayjetlag.schule.ui.components.IconSize
 import de.gayjetlag.schule.ui.components.LessonList
+import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.ui.components.LessonRow
 import de.gayjetlag.schule.ui.components.LinkButton
 import de.gayjetlag.schule.ui.components.ListGroup
@@ -90,7 +92,10 @@ import java.time.LocalDateTime
 /** #/heute?date=YYYY-MM-DD (no date: the server picks the day). */
 @Composable
 fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
-    var data by remember(route) { mutableStateOf<OverviewDto?>(null) }
+    val path = "/overview" + query("date" to route["date"])
+    // The stored answer shows at once while the new one loads (no skeleton on a day change).
+    val stored = remember(route) { AppContainer.api.cached<OverviewDto>(path) }
+    var data by remember(route) { mutableStateOf(stored) }
     var error by remember(route) { mutableStateOf<Exception?>(null) }
     // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
     var gen by remember(route) { mutableIntStateOf(0) }
@@ -103,24 +108,28 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
             data = null
         }
         try {
-            data = AppContainer.api.get<OverviewDto>("/overview" + query("date" to route["date"]))
+            data = AppContainer.api.get<OverviewDto>(path)
             gen++
             // Same answer as the widget's: it can use the new data at once.
             if (route["date"].isNullOrEmpty()) WidgetRefresh.poke(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e
+            // Keep the stored page when there is one.
+            if (data == null) error = e
         }
     }
 
-    ScrollPage {
-        val failed = error
-        val loaded = data
-        when {
-            failed != null -> ErrorState(failed, { nav.rerender() })
-            loaded == null -> SkeletonPage(5)
-            else -> HeuteContent(loaded, gen, nav)
+    // Without a stored answer the page plays its reveal animation, with one it shows at once.
+    CompositionLocalProvider(LocalRevealEnabled provides (stored == null)) {
+        ScrollPage {
+            val failed = error
+            val loaded = data
+            when {
+                failed != null -> ErrorState(failed, { nav.rerender() })
+                loaded == null -> SkeletonPage(5)
+                else -> HeuteContent(loaded, gen, nav)
+            }
         }
     }
 }
@@ -143,6 +152,13 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
                 clock = LocalDateTime.now()
                 delay(30_000)
             }
+        }
+    }
+
+    // The days next to this one load in the background, so that a step opens at once.
+    LaunchedEffect(gen) {
+        for (date in listOf(data.prev_school_day, data.following_school_day)) {
+            if (!date.isNullOrEmpty()) AppContainer.api.prefetch<OverviewDto>("/overview" + query("date" to date))
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,6 +40,7 @@ import de.gayjetlag.schule.ui.components.LinkButton
 import de.gayjetlag.schule.ui.components.MiniWeekList
 import de.gayjetlag.schule.ui.components.MiniWeekRow
 import de.gayjetlag.schule.ui.components.Page
+import de.gayjetlag.schule.ui.components.LocalRevealEnabled
 import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.Stepper
 import de.gayjetlag.schule.ui.components.Text
@@ -54,6 +56,7 @@ import de.gayjetlag.schule.util.mondayOf
 import de.gayjetlag.schule.util.query
 import de.gayjetlag.schule.ui.screens.heute.splitLabel
 import kotlinx.coroutines.CancellationException
+import java.time.LocalDate
 
 // Port of frontend/js/views/woche.js: five day columns, stacked on the phone.
 
@@ -63,7 +66,9 @@ private const val HEAD_ITEMS = 2
 /** #/woche?start=YYYY-MM-DD (a Monday; none = this week). */
 @Composable
 fun WocheScreen(route: HashRoute, nav: AppNavigator) {
-    var data by remember(route) { mutableStateOf<WeekDto?>(null) }
+    val path = "/week" + query("start" to route["start"])
+    val stored = remember(route) { AppContainer.api.cached<WeekDto>(path) }
+    var data by remember(route) { mutableStateOf(stored) }
     var error by remember(route) { mutableStateOf<Exception?>(null) }
     var gen by remember(route) { mutableIntStateOf(0) }
     val list = rememberLazyListState()
@@ -76,12 +81,20 @@ fun WocheScreen(route: HashRoute, nav: AppNavigator) {
             data = null
         }
         try {
-            data = AppContainer.api.get<WeekDto>("/week" + query("start" to route["start"]))
+            data = AppContainer.api.get<WeekDto>(path)
             gen++
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e
+            if (data == null) error = e
+        }
+    }
+
+    // The weeks next to this one load in the background, so that a step opens at once.
+    LaunchedEffect(gen) {
+        val monday = runCatching { LocalDate.parse(data?.monday) }.getOrNull() ?: return@LaunchedEffect
+        for (days in listOf(-7L, 7L)) {
+            AppContainer.api.prefetch<WeekDto>("/week" + query("start" to monday.plusDays(days).toString()))
         }
     }
 
@@ -97,13 +110,15 @@ fun WocheScreen(route: HashRoute, nav: AppNavigator) {
         if (reduced) list.scrollToItem(target, offset) else list.animateScrollToItem(target, offset)
     }
 
-    Page(state = list) {
-        val failed = error
-        val loaded = data
-        when {
-            failed != null -> item { ErrorState(failed, { nav.rerender() }) }
-            loaded == null -> item { SkeletonPage(5) }
-            else -> weekContent(loaded, nav)
+    CompositionLocalProvider(LocalRevealEnabled provides (stored == null)) {
+        Page(state = list) {
+            val failed = error
+            val loaded = data
+            when {
+                failed != null -> item { ErrorState(failed, { nav.rerender() }) }
+                loaded == null -> item { SkeletonPage(5) }
+                else -> weekContent(loaded, nav)
+            }
         }
     }
 }

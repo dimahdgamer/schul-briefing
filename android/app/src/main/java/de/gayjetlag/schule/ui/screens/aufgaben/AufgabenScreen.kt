@@ -77,6 +77,23 @@ private suspend fun loadTab(tab: String): TabData {
     }
 }
 
+/** The stored answers of a tab, or null when one is missing. Nothing goes over the network. */
+private suspend fun storedTab(tab: String): TabData? {
+    val api = AppContainer.api
+    val prefs = AppContainer.prefs
+    return when (tab) {
+        "klausuren" -> api.cached<ExamsPage>("/exams")?.let { TabData.Exams(it) }
+        "beurlaubung" -> api.cached<OwnData>("/own")?.let { TabData.Leaves(it) }
+        "fehlzeiten" -> api.cached<Absences>("/absences")?.let { TabData.Fehlzeiten(it, prefs.bool(Prefs.ONLY_UNEXCUSED).first()) }
+        "eva" -> {
+            val stats = api.cached<EvaStats>("/eva")
+            val compare = api.cached<EvaCompare>("/eva/compare")
+            if (stats != null && compare != null) TabData.Eva(stats, compare) else null
+        }
+        else -> api.cached<HomeworkPage>("/homework")?.let { TabData.Homework(it, prefs.bool(Prefs.HIDE_DONE).first()) }
+    }
+}
+
 /**
  * Aufgaben: Hausaufgaben, Klausuren, Beurlaubung, Fehlzeiten and EVA (frontend/js/views/aufgaben.js).
  * The first tab comes from the route parameter "tab". The skeleton page shows only until the first tab loaded.
@@ -101,6 +118,8 @@ fun AufgabenScreen(route: HashRoute, nav: AppNavigator) {
 
     LaunchedEffect(tab, nav.renderTick) {
         failed = null
+        // The stored answer shows first (no skeleton), the fresh one replaces it.
+        if (tab !in loaded) storedTab(tab)?.let { loaded[tab] = it }
         try {
             loaded[tab] = loadTab(tab)
         } catch (e: CancellationException) {
