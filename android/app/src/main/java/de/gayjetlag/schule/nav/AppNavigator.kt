@@ -81,6 +81,11 @@ class AppNavigator internal constructor(
             else -> route
         }
         val redirected = target !== route
+        // The screen that is already open: load it again in place, without a new screen and transition.
+        if (isCurrent(target)) {
+            rerender()
+            return
+        }
         val current = controller.currentBackStackEntry
         markRender()
         controller.navigate(destination(target)) {
@@ -93,10 +98,21 @@ class AppNavigator internal constructor(
      * So the back stack stays short and back on Heute leaves the app.
      */
     fun navigateTab(route: Route) {
+        if (isCurrent(HashRoute(route.key))) {
+            rerender()
+            return
+        }
         markRender()
         controller.navigate(destination(HashRoute(route.key))) {
             popUpTo(pattern(Route.Heute)) { inclusive = route == Route.Heute }
         }
+    }
+
+    /** True when [route] (name and query) is the screen that shows now. */
+    private fun isCurrent(route: HashRoute): Boolean {
+        val entry = controller.currentBackStackEntry ?: return false
+        if (entry.destination.route != pattern(route.route ?: return false)) return false
+        return entry.arguments?.getString("q").orEmpty() == route.queryString.removePrefix("?")
     }
 
     /** Like history.back(). On the first screen it closes the app. */
