@@ -10,6 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import de.gayjetlag.schule.ui.theme.Motion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +95,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
+/** Time for the page to move back after a swipe that was too short (ms). */
+private const val SWIPE_BACK_MS = 320
+
 /** Wait before the next days load in the background (ms): longer than the screen transition. */
 internal const val PREFETCH_DELAY_MS = 600L
 
@@ -126,7 +138,35 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
     // A lazy list: only the visible part of the day is built, so a day change needs less work in its first frame.
     val loaded = data
     val live = if (loaded != null) rememberHeuteLive(loaded, gen) else null
-    Page {
+
+    // A horizontal swipe goes to the previous or the next school day, like the tabs in Aufgaben.
+    val scope = rememberCoroutineScope()
+    val drag = remember { Animatable(0f) }
+    val swipeMin = with(LocalDensity.current) { 72.dp.toPx() }
+    val swipe = Modifier.draggable(
+        orientation = Orientation.Horizontal,
+        enabled = loaded != null,
+        state = rememberDraggableState { delta ->
+            val d = loaded ?: return@rememberDraggableState
+            // Without a day on that side the page moves less.
+            val edge = (delta > 0 && d.prev_school_day.isEmpty()) || (delta < 0 && d.following_school_day.isEmpty())
+            scope.launch { drag.snapTo(drag.value + if (edge) delta * 0.25f else delta * 0.5f) }
+        },
+        onDragStopped = { velocity ->
+            val d = loaded
+            val moved = drag.value
+            val target = when {
+                d == null -> null
+                moved < -swipeMin / 2 || velocity < -1200f -> d.following_school_day
+                moved > swipeMin / 2 || velocity > 1200f -> d.prev_school_day
+                else -> null
+            }
+            if (!target.isNullOrEmpty()) nav.navigate("#/heute" + query("date" to target))
+            else drag.animateTo(0f, tween(SWIPE_BACK_MS, easing = Motion.ease))
+        },
+    )
+
+    Page(swipe.graphicsLayer { translationX = drag.value }) {
         val failed = error
         when {
             failed != null -> item(key = "error") { ErrorState(failed, { nav.rerender() }) }
