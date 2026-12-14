@@ -3,7 +3,7 @@ package de.gayjetlag.schule.ui.screens.heute
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,7 +61,7 @@ import de.gayjetlag.schule.ui.components.LinkButton
 import de.gayjetlag.schule.ui.components.ListGroup
 import de.gayjetlag.schule.ui.components.Notice
 import de.gayjetlag.schule.ui.components.RowIcon
-import de.gayjetlag.schule.ui.components.ScrollPage
+import de.gayjetlag.schule.ui.components.Page
 import de.gayjetlag.schule.ui.components.Section
 import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.StateTag
@@ -122,33 +123,60 @@ fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
         }
     }
 
-    ScrollPage {
+    // A lazy list: only the visible part of the day is built, so a day change needs less work in its first frame.
+    val loaded = data
+    val live = if (loaded != null) rememberHeuteLive(loaded, gen) else null
+    Page {
         val failed = error
-        val loaded = data
         when {
-            failed != null -> ErrorState(failed, { nav.rerender() })
-            loaded == null -> SkeletonPage(5)
-            else -> HeuteContent(loaded, gen, nav)
+            failed != null -> item(key = "error") { ErrorState(failed, { nav.rerender() }) }
+            loaded == null || live == null -> item(key = "skeleton") { SkeletonPage(5) }
+            else -> heuteItems(loaded, gen, live, nav)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNavigator) {
-    val c = SchulTheme.colors
-    val t = SchulTheme.type
-    val day = data.day
-    val isToday = day.date == data.today
+/** State of the open day that lives longer than one list item: clock, bus, and the check boxes. */
+@Stable
+private class HeuteLive(val toggle: (HomeworkDto, Boolean) -> Unit) {
+    /** Device clock for the current lesson. */
+    var clock by mutableStateOf(LocalDateTime.now())
 
-    // Device clock for the current lesson (heute.js updateNow, every 30 s).
-    // Runs only while the app is in the foreground and stops with the composition.
+    /** The last bus answer, or null. */
+    var bus by mutableStateOf<BusDto?>(null)
+
+    /** Homework done state, changed at once on a tap (optimistic, no revert on failure). */
+    val doneOverride = mutableStateMapOf<String, Boolean>()
+}
+
+/** Makes the [HeuteLive] of one load and runs the clock, the bus and the prefetch while the page shows. */
+@Composable
+private fun rememberHeuteLive(data: OverviewDto, gen: Int): HeuteLive {
+    val day = data.day
+    val showBus = day.date == data.today && day.school_day
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var clock by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
+    val live = remember(gen) {
+        lateinit var self: HeuteLive
+        self = HeuteLive { h, checked ->
+            self.doneOverride[h.id] = checked
+            AppContainer.scope.launch {
+                try {
+                    AppContainer.api.send("POST", "/homework/${Uri.encode(h.id)}", body("done" to checked))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    toast(e.message ?: "Das hat nicht geklappt.", ToastKind.Error)
+                }
+            }
+        }
+        self
+    }
+
+    // Device clock for the current lesson (heute.js updateNow, every 30 s), only in the foreground.
+    LaunchedEffect(live) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                clock = LocalDateTime.now()
+                live.clock = LocalDateTime.now()
                 delay(30_000)
             }
         }
@@ -163,13 +191,11 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
     }
 
     // Bus tile: loaded apart from the overview and again every 60 s, only today on a school day.
-    val showBus = isToday && day.school_day
-    var bus by remember(gen) { mutableStateOf<BusDto?>(null) }
     if (showBus) {
-        LaunchedEffect(gen) {
+        LaunchedEffect(live) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    bus = try {
+                    live.bus = try {
                         AppContainer.api.get<BusDto>("/bus")
                     } catch (e: CancellationException) {
                         throw e
@@ -181,155 +207,178 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
             }
         }
     }
+    return live
+}
+
+/** The day as list items, in the order of heute.js. Each block is one item with a fixed key. */
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.heuteItems(data: OverviewDto, gen: Int, live: HeuteLive, nav: AppNavigator) {
+    val day = data.day
+    val isToday = day.date == data.today
+    val showBus = isToday && day.school_day
+    val bold = SpanStyle(fontWeight = FontWeight.Bold)
 
     // Day bar: relative day, class, demo tag, "Zu heute", and the stepper.
-    DayBar(
-        Modifier,
-        eyebrow = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val center = Modifier.align(Alignment.CenterVertically)
-                Text(relativeDay(day.date, data.today), center)
-                classPart(data)?.let { Text(it, center) }
-                if (data.status.demo) Tag("Demo", center, tone = Tone.Yellow)
-                if (!isToday) {
-                    Text(
-                        "Zu heute",
-                        center.tap { nav.navigate("#/heute") },
-                        color = c.ink,
-                        textDecoration = TextDecoration.Underline,
-                    )
+    item(key = "daybar") {
+        val c = SchulTheme.colors
+        DayBar(
+            Modifier,
+            eyebrow = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val center = Modifier.align(Alignment.CenterVertically)
+                    Text(relativeDay(day.date, data.today), center)
+                    classPart(data)?.let { Text(it, center) }
+                    if (data.status.demo) Tag("Demo", center, tone = Tone.Yellow)
+                    if (!isToday) {
+                        Text(
+                            "Zu heute",
+                            center.tap { nav.navigate("#/heute") },
+                            color = c.ink,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    }
                 }
-            }
-        },
-        actions = {
-            Stepper(
-                onPrev = { nav.navigate("#/heute" + query("date" to data.prev_school_day)) },
-                onNext = { nav.navigate("#/heute" + query("date" to data.following_school_day)) },
-                prevLabel = stepLabel("Vorheriger Schultag", data.prev_school_day),
-                nextLabel = stepLabel("Nächster Schultag", data.following_school_day),
-            )
-        },
-    )
-
-    // Header: "Montag, *7. Dezember*" and the lede.
-    val (weekday, rest) = splitLabel(day.label)
-    val intro = lede(day)
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
-        Text(
-            if (rest != null) displayTitle("$weekday, ", rest) else displayTitle(weekday),
-            Modifier.semantics { heading() },
-            style = t.display.copy(fontSize = displaySize().sp),
-            color = c.ink,
+            },
+            actions = {
+                Stepper(
+                    onPrev = { nav.navigate("#/heute" + query("date" to data.prev_school_day)) },
+                    onNext = { nav.navigate("#/heute" + query("date" to data.following_school_day)) },
+                    prevLabel = stepLabel("Vorheriger Schultag", data.prev_school_day),
+                    nextLabel = stepLabel("Nächster Schultag", data.following_school_day),
+                )
+            },
         )
-        if (intro.isNotEmpty()) Text(intro, Modifier.padding(top = 10.dp).widthIn(max = 560.dp), style = t.lede, color = c.muted)
     }
 
-    val bold = SpanStyle(fontWeight = FontWeight.Bold)
+    // Header: "Montag, *7. Dezember*" and the lede.
+    item(key = "head") {
+        val c = SchulTheme.colors
+        val t = SchulTheme.type
+        val (weekday, rest) = splitLabel(day.label)
+        val intro = lede(day)
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp)) {
+            Text(
+                if (rest != null) displayTitle("$weekday, ", rest) else displayTitle(weekday),
+                Modifier.semantics { heading() },
+                style = t.display.copy(fontSize = displaySize().sp),
+                color = c.ink,
+            )
+            if (intro.isNotEmpty()) Text(intro, Modifier.padding(top = 10.dp).widthIn(max = 560.dp), style = t.lede, color = c.muted)
+        }
+    }
 
     // Notices
     data.status.last_error?.takeIf { it.isNotEmpty() }?.let { err ->
-        Notice(Modifier.padding(bottom = 18.dp), Tone.Red, "warning-circle") {
-            Text(buildAnnotatedString {
-                withStyle(bold) { append("Letzter Abruf fehlgeschlagen.") }
-                append(" ")
-                append(err)
-            })
-        }
-    }
-    if (data.unexcused_absences > 0) {
-        LinkNotice(
-            plural(data.unexcused_absences, "Fehlzeit", "Fehlzeiten") + " nicht entschuldigt",
-            Tone.Yellow,
-            "warning-circle",
-            onClick = { nav.navigate("#/aufgaben?tab=fehlzeiten") },
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-    }
-    if (showLeaves(day)) {
-        day.leaves.forEach { l ->
-            Notice(Modifier.padding(bottom = 12.dp), Tone.Blue, "door-open") {
+        item(key = "error-notice") {
+            Notice(Modifier.padding(bottom = 18.dp), Tone.Red, "warning-circle") {
                 Text(buildAnnotatedString {
-                    withStyle(bold) { append("Beurlaubt") }
-                    append(" · ")
-                    append(leaveSpan(l))
-                    if (l.reason.isNotEmpty()) append(" · ${l.reason}")
+                    withStyle(bold) { append("Letzter Abruf fehlgeschlagen.") }
+                    append(" ")
+                    append(err)
                 })
             }
         }
     }
-    val busNow = bus
-    if (showBus && busNow != null && busVisible(busNow)) {
-        Notice(Modifier.padding(bottom = 12.dp), busTone(busNow.state), "map-pin") {
-            Text(buildAnnotatedString {
-                withStyle(bold) { append(busHead(busNow.state)) }
-                append(" · ")
-                append(busNow.text)
-                if (busNow.stop.isNotEmpty()) {
-                    append(" ")
-                    withStyle(SpanStyle(color = c.faint)) { append("(${busNow.stop})") }
+    if (data.unexcused_absences > 0) {
+        item(key = "absences") {
+            LinkNotice(
+                plural(data.unexcused_absences, "Fehlzeit", "Fehlzeiten") + " nicht entschuldigt",
+                Tone.Yellow,
+                "warning-circle",
+                onClick = { nav.navigate("#/aufgaben?tab=fehlzeiten") },
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+    }
+    if (showLeaves(day)) {
+        item(key = "leaves") {
+            Column {
+                day.leaves.forEach { l ->
+                    Notice(Modifier.padding(bottom = 12.dp), Tone.Blue, "door-open") {
+                        Text(buildAnnotatedString {
+                            withStyle(bold) { append("Beurlaubt") }
+                            append(" · ")
+                            append(leaveSpan(l))
+                            if (l.reason.isNotEmpty()) append(" · ${l.reason}")
+                        })
+                    }
                 }
-            })
+            }
+        }
+    }
+    if (showBus) {
+        item(key = "bus") {
+            val c = SchulTheme.colors
+            val busNow = live.bus
+            if (busNow != null && busVisible(busNow)) {
+                Notice(Modifier.padding(bottom = 12.dp), busTone(busNow.state), "map-pin") {
+                    Text(buildAnnotatedString {
+                        withStyle(bold) { append(busHead(busNow.state)) }
+                        append(" · ")
+                        append(busNow.text)
+                        if (busNow.stop.isNotEmpty()) {
+                            append(" ")
+                            withStyle(SpanStyle(color = c.faint)) { append("(${busNow.stop})") }
+                        }
+                    })
+                }
+            }
         }
     }
 
     // Break card (holidays and weekends without lessons)
     val brk = day.brk
     if (brk != null && day.lessons.isEmpty()) {
-        BreakCard(brk.name, Modifier) {
-            if (brk.kind != "weekend" && brk.until.length >= 10) {
-                Text("Frei bis ${shortDate(brk.until)}", Modifier.padding(top = 6.dp), color = c.muted)
-            }
-            Row(Modifier.padding(top = 18.dp)) {
-                ButtonBox({ nav.navigate("#/heute" + query("date" to brk.back)) }) {
-                    Text("Ersten Schultag ansehen", style = t.button)
-                    Icon("arrow-right", size = IconSize.Sm)
+        item(key = "break") {
+            val c = SchulTheme.colors
+            val t = SchulTheme.type
+            BreakCard(brk.name, Modifier) {
+                if (brk.kind != "weekend" && brk.until.length >= 10) {
+                    Text("Frei bis ${shortDate(brk.until)}", Modifier.padding(top = 6.dp), color = c.muted)
+                }
+                Row(Modifier.padding(top = 18.dp)) {
+                    ButtonBox({ nav.navigate("#/heute" + query("date" to brk.back)) }) {
+                        Text("Ersten Schultag ansehen", style = t.button)
+                        Icon("arrow-right", size = IconSize.Sm)
+                    }
                 }
             }
         }
     }
 
     if (day.lessons.isNotEmpty()) {
-        GlanceRow(glanceItems(day), Modifier)
-        Section(title = "Stunden") {
-            LessonsCard(day, clock)
-            if (!data.has_courses) {
-                LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.padding(top = 6.dp))
-            }
-        }
-    }
-
-    // Homework done state, changed at once on a tap (optimistic, no revert on failure).
-    val doneOverride = remember(gen) { mutableStateMapOf<String, Boolean>() }
-    val toggle: (HomeworkDto, Boolean) -> Unit = { h, checked ->
-        doneOverride[h.id] = checked
-        AppContainer.scope.launch {
-            try {
-                AppContainer.api.send("POST", "/homework/${Uri.encode(h.id)}", body("done" to checked))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                toast(e.message ?: "Das hat nicht geklappt.", ToastKind.Error)
-            }
-        }
-    }
-
-    EvaSection(day, doneOverride, toggle, nav)
-    ExamsSection(day, data.next_exam, nav)
-    HomeworkSection(day, doneOverride, toggle, nav)
-    EventsSection(day)
-    inboxText(data.unread_letters, data.unread_messages)?.let { text ->
-        Section(Modifier) {
-            Card(pad = true, onClick = { nav.navigate("#/post") }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RowIcon("envelope-simple", Tone.Blue)
-                    Text(text, Modifier.weight(1f), style = t.rowTitle, color = c.ink)
-                    Icon("caret-right", size = IconSize.Sm)
+        item(key = "glance") { GlanceRow(glanceItems(day), Modifier) }
+        item(key = "lessons") {
+            Section(title = "Stunden") {
+                LessonsCard(day, live.clock)
+                if (!data.has_courses) {
+                    LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.padding(top = 6.dp))
                 }
             }
         }
     }
 
-    Footer(data, gen, nav)
+    item(key = "eva") { EvaSection(day, live.doneOverride, live.toggle, nav) }
+    item(key = "exams") { ExamsSection(day, data.next_exam, nav) }
+    item(key = "homework") { HomeworkSection(day, live.doneOverride, live.toggle, nav) }
+    item(key = "events") { EventsSection(day) }
+    inboxText(data.unread_letters, data.unread_messages)?.let { text ->
+        item(key = "inbox") {
+            val c = SchulTheme.colors
+            val t = SchulTheme.type
+            Section(Modifier) {
+                Card(pad = true, onClick = { nav.navigate("#/post") }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RowIcon("envelope-simple", Tone.Blue)
+                        Text(text, Modifier.weight(1f), style = t.rowTitle, color = c.ink)
+                        Icon("caret-right", size = IconSize.Sm)
+                    }
+                }
+            }
+        }
+    }
+
+    item(key = "footer") { Footer(data, gen, nav) }
 }
 
 /** The lesson list with gap rows and the live "now" state. */
