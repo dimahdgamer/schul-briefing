@@ -36,7 +36,6 @@ import de.gayjetlag.schule.ui.components.RowIcon
 import de.gayjetlag.schule.ui.components.ScrollPage
 import de.gayjetlag.schule.ui.components.SkeletonPage
 import de.gayjetlag.schule.ui.components.Text
-import de.gayjetlag.schule.ui.components.reveal
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.timeOf
 import de.gayjetlag.schule.util.todayIso
@@ -87,8 +86,6 @@ private fun Timeline(page: VerlaufPage, fresh: Boolean, nav: AppNavigator) {
     var canMore by remember(page) { mutableStateOf(page.items.size >= LIMIT) }
     var loadingMore by remember { mutableStateOf(false) }
     val groups = remember(items) { groupByDay(items, today) }
-    // Only the first page fades in, like the web where the timeline block is revealed once.
-    val revealGroups = remember { groupByDay(page.items, today).size }
 
     // Only the fresh answer marks the events as seen: the stored one can miss new events.
     LaunchedEffect(page, fresh) {
@@ -126,16 +123,16 @@ private fun Timeline(page: VerlaufPage, fresh: Boolean, nav: AppNavigator) {
 
     Page {
         item(key = "head") {
-            PageHead("Verlauf", Modifier.reveal(0), aside = if (page.unseen > 0) "${page.unseen} neu" else null)
+            PageHead("Verlauf", aside = if (page.unseen > 0) "${page.unseen} neu" else null)
         }
         if (items.isEmpty()) {
             item(key = "empty") {
-                EmptyState("Noch ruhig", Modifier.reveal(1), text = "Änderungen im Schulmanager erscheinen hier.")
+                EmptyState("Noch ruhig", text = "Änderungen im Schulmanager erscheinen hier.")
             }
         }
         groups.forEachIndexed { index, group ->
             item(key = "day:${group.items.first().id}") {
-                DayBlock(group, first = index == 0, nav, if (index < revealGroups) Modifier.reveal(1) else Modifier)
+                DayBlock(group, first = index == 0, nav)
             }
         }
         if (canMore && items.isNotEmpty()) {
@@ -150,10 +147,10 @@ private fun Timeline(page: VerlaufPage, fresh: Boolean, nav: AppNavigator) {
 
 /** .timeline-day heading and its list. */
 @Composable
-private fun DayBlock(group: DayGroup, first: Boolean, nav: AppNavigator, modifier: Modifier) {
+private fun DayBlock(group: DayGroup, first: Boolean, nav: AppNavigator) {
     val c = SchulTheme.colors
     val t = SchulTheme.type
-    Column(modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
         Text(
             group.heading,
             Modifier.padding(top = if (first) 0.dp else 26.dp, bottom = 10.dp).semantics { heading() },
