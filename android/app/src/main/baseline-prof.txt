@@ -1,0 +1,12 @@
+# Baseline profile: Android compiles these classes and methods ahead of time,
+# so that the first screens and transitions after an install or update do not stutter.
+# The Compose libraries bring their own profiles; these rules add the app code
+# and the libraries that every screen load uses.
+HSPLde/gayjetlag/schule/**->**(**)**
+Lde/gayjetlag/schule/**;
+HSPLkotlinx/serialization/**->**(**)**
+Lkotlinx/serialization/**;
+HSPLokhttp3/**->**(**)**
+Lokhttp3/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;

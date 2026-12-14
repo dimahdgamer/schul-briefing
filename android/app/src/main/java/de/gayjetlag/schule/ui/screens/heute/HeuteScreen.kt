@@ -82,10 +82,14 @@ import de.gayjetlag.schule.util.query
 import de.gayjetlag.schule.util.relativeDay
 import de.gayjetlag.schule.util.shortDate
 import de.gayjetlag.schule.util.timeAgo
+import de.gayjetlag.schule.util.todayIso
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+
+/** Wait before the next days load in the background (ms): longer than the screen transition. */
+internal const val PREFETCH_DELAY_MS = 600L
 
 // Port of frontend/js/views/heute.js: one school day with lessons, notices, tasks and the footer.
 
@@ -94,7 +98,8 @@ import java.time.LocalDateTime
 fun HeuteScreen(route: HashRoute, nav: AppNavigator) {
     val path = "/overview" + query("date" to route["date"])
     // The stored answer shows at once while the new one loads (no skeleton on a day change).
-    val stored = remember(route) { AppContainer.api.cached<OverviewDto>(path) }
+    // Only an answer from today: an older one would call the wrong day "Heute".
+    val stored = remember(route) { AppContainer.api.cached<OverviewDto>(path)?.takeIf { it.today == todayIso() } }
     var data by remember(route) { mutableStateOf(stored) }
     var error by remember(route) { mutableStateOf<Exception?>(null) }
     // Counts loads, so that per-load state (sync button, check boxes, bus) starts fresh after a reload.
@@ -157,6 +162,7 @@ private fun ColumnScope.HeuteContent(data: OverviewDto, gen: Int, nav: AppNaviga
 
     // The days next to this one load in the background, so that a step opens at once.
     LaunchedEffect(gen) {
+        delay(PREFETCH_DELAY_MS) // after the screen transition, so that it stays smooth
         for (date in listOf(data.prev_school_day, data.following_school_day)) {
             if (!date.isNullOrEmpty()) AppContainer.api.prefetch<OverviewDto>("/overview" + query("date" to date))
         }

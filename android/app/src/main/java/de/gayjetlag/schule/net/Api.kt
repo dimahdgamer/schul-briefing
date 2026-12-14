@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -75,7 +76,23 @@ class Api(
 
     // ── Typed calls ──────────────────────────────────────────────────
 
-    suspend inline fun <reified T> get(path: String): T = decode(send("GET", path))
+    /**
+     * Decoded GET answers in memory (path and type), so that [cached] needs no file and no JSON work.
+     * A screen that opens reads it on the main thread; this keeps the first frame of a transition short.
+     */
+    @PublishedApi
+    internal val memory = android.util.LruCache<String, Any>(48)
+
+    @PublishedApi
+    internal fun memoryKey(path: String, type: String?): String = "$type $path"
+
+    suspend inline fun <reified T> get(path: String): T {
+        val element = send("GET", path)
+        // Decoding a large answer takes some ms: not on the main thread.
+        val value: T = withContext(Dispatchers.Default) { decode<T>(element) }
+        if (value != null && cache.cacheable(path)) memory.put(memoryKey(path, T::class.qualifiedName), value)
+        return value
+    }
 
     suspend inline fun <reified T> post(path: String, body: JsonElement? = null): T = decode(send("POST", path, body))
 
@@ -84,8 +101,13 @@ class Api(
     suspend inline fun <reified T> delete(path: String, body: JsonElement? = null): T = decode(send("DELETE", path, body))
 
     /** The last stored GET answer for this path, without network. Null when there is none. */
-    inline fun <reified T> cached(path: String): T? =
-        cache.read(path)?.let { runCatching { json.decodeFromString<T>(it.decodeToString()) }.getOrNull() }
+    inline fun <reified T> cached(path: String): T? {
+        val key = memoryKey(path, T::class.qualifiedName)
+        (memory.get(key) as? T)?.let { return it }
+        val value = cache.read(path)?.let { runCatching { json.decodeFromString<T>(it.decodeToString()) }.getOrNull() }
+        if (value != null) memory.put(key, value)
+        return value
+    }
 
     /**
      * Loads a GET answer into the cache in the background, so that a later screen shows it at once.
@@ -100,6 +122,12 @@ class Api(
             throw e
         } catch (_: Exception) {
         }
+    }
+
+    /** Replaces the stored GET answer for this path, for example after a change that the server confirmed. */
+    inline fun <reified T> storeCached(path: String, value: T) {
+        if (value != null) memory.put(memoryKey(path, T::class.qualifiedName), value)
+        cache.write(path, json.encodeToString(value).toByteArray())
     }
 
     /** Time of the last stored GET answer for this path in epoch milliseconds, or null. */
@@ -140,11 +168,11 @@ class Api(
         if (fetched == null) {
             _offline.value = true
             val stored = if (useCache) withContext(Dispatchers.IO) { cache.read(path) } else null
-            return stored?.let { parse(it) } ?: throw ApiError.offline()
+            return stored?.let { withContext(Dispatchers.Default) { parse(it) } } ?: throw ApiError.offline()
         }
         val (res, bytes) = fetched
         val isJson = res.header("Content-Type").orEmpty().contains("application/json")
-        val data: JsonElement = if (isJson) parse(bytes) else JsonNull
+        val data: JsonElement = if (isJson) withContext(Dispatchers.Default) { parse(bytes) } else JsonNull
         check(res.code, path, data)
         if (method == "GET") _offline.value = false
         if (useCache && isJson) withContext(Dispatchers.IO) { cache.write(path, bytes) }
@@ -228,6 +256,7 @@ class Api(
     fun clearSession() {
         cookies.clear()
         cache.clear()
+        memory.evictAll()
     }
 
     /** Number of unseen history events for the bell badge (GET /events?limit=1). */

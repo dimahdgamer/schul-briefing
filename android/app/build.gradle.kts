@@ -51,7 +51,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            buildConfigField("String", "BASE_URL", "\"http://localhost:8000\"")
+            // ./gradlew assembleDebug -PbaseUrl=https://schule.gayjetlag.de talks to the real server (no adb reverse needed)
+            val debugUrl = (project.findProperty("baseUrl") as String?) ?: "http://localhost:8000"
+            buildConfigField("String", "BASE_URL", "\"$debugUrl\"")
+            // -Pbench: not debuggable, so that ART compiles it like a release (for frame measurements)
+            isDebuggable = !project.hasProperty("bench")
         }
         release {
             isMinifyEnabled = false
@@ -83,6 +87,8 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
+    // Installs the baseline profile (src/main/baseline-prof.txt) also for an APK from the in-app update
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-process:2.8.7")

@@ -67,6 +67,10 @@ class SettingsStore(initial: JsonObject, next: NextBriefing?) {
     var next by mutableStateOf(next)
         private set
 
+    /** Counts the changes of the user, so that a reload can see a change made while it ran. */
+    var edits = 0
+        private set
+
     private val pending = mutableMapOf<String, JsonElement>()
     private var timer: Job? = null
     private val sending = Mutex()
@@ -79,6 +83,7 @@ class SettingsStore(initial: JsonObject, next: NextBriefing?) {
 
     /** save({key: value}): local update now, PUT after 400 ms. */
     fun save(patch: Map<String, JsonElement>) {
+        edits++
         set(applyLocally(raw, patch))
         val merged = mergePatch(pending, patch)
         pending.clear()

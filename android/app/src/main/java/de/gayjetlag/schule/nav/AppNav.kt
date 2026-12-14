@@ -138,6 +138,7 @@ private fun Shell(nav: AppNavigator, startRoute: String) {
     // A new screen starts at the top
     LaunchedEffect(entry?.id) { nav.scrolled = false }
 
+    val reduced = SchulTheme.reducedMotion
     CompositionLocalProvider(
         LocalShellInsets provides if (onLogin) ShellInsets() else ShellInsets(top, bottom),
         LocalScrollReporter provides { s: Boolean -> nav.scrolled = s },
@@ -147,10 +148,10 @@ private fun Shell(nav: AppNavigator, startRoute: String) {
                 nav.controller,
                 startDestination = startRoute,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = { androidx.compose.animation.EnterTransition.None },
-                exitTransition = { androidx.compose.animation.ExitTransition.None },
-                popEnterTransition = { androidx.compose.animation.EnterTransition.None },
-                popExitTransition = { androidx.compose.animation.ExitTransition.None },
+                enterTransition = { screenEnter(reduced) },
+                exitTransition = { screenExit(reduced) },
+                popEnterTransition = { screenEnter(reduced) },
+                popExitTransition = { screenExit(reduced) },
             ) {
                 composable(AppNavigator.pattern(Route.Login)) { LoginScreen(nav) }
                 screen(Route.Heute) { r -> HeuteScreen(r, nav) }

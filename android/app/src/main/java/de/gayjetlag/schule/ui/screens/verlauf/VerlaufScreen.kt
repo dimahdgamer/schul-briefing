@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,21 +48,23 @@ private const val LIMIT = 40
 private sealed interface Load {
     data object Loading : Load
     data class Failed(val error: Throwable) : Load
-    data class Ready(val page: VerlaufPage, val gen: Int) : Load
+    /** fresh is false for the stored answer that shows until the server answers. */
+    data class Ready(val page: VerlaufPage, val fresh: Boolean) : Load
 }
+
+private const val PATH = "/events?limit=$LIMIT"
 
 /** Port of frontend/js/views/verlauf.js: the history of changes and notifications. */
 @Composable
 fun VerlaufScreen(route: HashRoute, nav: AppNavigator) {
-    var gen by remember { mutableStateOf(0) }
     var load by remember {
-        mutableStateOf<Load>(AppContainer.api.cached<VerlaufPage>("/events?limit=$LIMIT")?.let { Load.Ready(it, ++gen) } ?: Load.Loading)
+        mutableStateOf<Load>(AppContainer.api.cached<VerlaufPage>(PATH)?.let { Load.Ready(it, fresh = false) } ?: Load.Loading)
     }
     LaunchedEffect(route, nav.renderTick) {
         // A stored or older page stays until the new answer is there.
         if (load is Load.Failed) load = Load.Loading
         try {
-            load = Load.Ready(AppContainer.api.get<VerlaufPage>("/events?limit=$LIMIT"), ++gen)
+            load = Load.Ready(AppContainer.api.get<VerlaufPage>(PATH), fresh = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -73,26 +74,30 @@ fun VerlaufScreen(route: HashRoute, nav: AppNavigator) {
     when (val l = load) {
         Load.Loading -> ScrollPage { SkeletonPage(rows = 6) }
         is Load.Failed -> ScrollPage { ErrorState(l.error, onRetry = { nav.rerender() }) }
-        is Load.Ready -> key(l.gen) { Timeline(l.page, nav) }
+        is Load.Ready -> Timeline(l.page, l.fresh, nav)
     }
 }
 
 @Composable
-private fun Timeline(page: VerlaufPage, nav: AppNavigator) {
+private fun Timeline(page: VerlaufPage, fresh: Boolean, nav: AppNavigator) {
     val scope = rememberCoroutineScope()
     val today = remember { todayIso() }
-    var items by remember { mutableStateOf(page.items) }
-    var canMore by remember { mutableStateOf(page.items.size >= LIMIT) }
+    // A new page (the fresh answer after the stored one) replaces the list in place: the scroll position stays.
+    var items by remember(page) { mutableStateOf(page.items) }
+    var canMore by remember(page) { mutableStateOf(page.items.size >= LIMIT) }
     var loadingMore by remember { mutableStateOf(false) }
     val groups = remember(items) { groupByDay(items, today) }
     // Only the first page fades in, like the web where the timeline block is revealed once.
     val revealGroups = remember { groupByDay(page.items, today).size }
 
-    LaunchedEffect(Unit) {
-        if (page.unseen > 0) {
+    // Only the fresh answer marks the events as seen: the stored one can miss new events.
+    LaunchedEffect(page, fresh) {
+        if (fresh && page.unseen > 0) {
             try {
                 AppContainer.api.send("POST", "/events/seen")
                 nav.refreshBadge()
+                // The next visit must not show these events as new again.
+                AppContainer.api.storeCached(PATH, page.copy(unseen = 0, items = page.items.map { it.copy(seen = true) }))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

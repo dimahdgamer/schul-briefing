@@ -54,8 +54,11 @@ import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.util.addDays
 import de.gayjetlag.schule.util.mondayOf
 import de.gayjetlag.schule.util.query
+import de.gayjetlag.schule.util.todayIso
 import de.gayjetlag.schule.ui.screens.heute.splitLabel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import de.gayjetlag.schule.ui.screens.heute.PREFETCH_DELAY_MS
 import java.time.LocalDate
 
 // Port of frontend/js/views/woche.js: five day columns, stacked on the phone.
@@ -67,7 +70,10 @@ private const val HEAD_ITEMS = 2
 @Composable
 fun WocheScreen(route: HashRoute, nav: AppNavigator) {
     val path = "/week" + query("start" to route["start"])
-    val stored = remember(route) { AppContainer.api.cached<WeekDto>(path) }
+    // Only an answer from today: an older one would mark the wrong day as today.
+    val stored = remember(route) { AppContainer.api.cached<WeekDto>(path)?.takeIf { it.today == todayIso() } }
+    // The jump to today's column happens once, not again when the fresh answer replaces the stored one.
+    var jumped by remember(route) { mutableStateOf(false) }
     var data by remember(route) { mutableStateOf(stored) }
     var error by remember(route) { mutableStateOf<Exception?>(null) }
     var gen by remember(route) { mutableIntStateOf(0) }
@@ -93,6 +99,7 @@ fun WocheScreen(route: HashRoute, nav: AppNavigator) {
     // The weeks next to this one load in the background, so that a step opens at once.
     LaunchedEffect(gen) {
         val monday = runCatching { LocalDate.parse(data?.monday) }.getOrNull() ?: return@LaunchedEffect
+        delay(PREFETCH_DELAY_MS) // after the screen transition, so that it stays smooth
         for (days in listOf(-7L, 7L)) {
             AppContainer.api.prefetch<WeekDto>("/week" + query("start" to monday.plusDays(days).toString()))
         }
@@ -101,6 +108,8 @@ fun WocheScreen(route: HashRoute, nav: AppNavigator) {
     // In the current week, scroll to today's column, unless today is the first day.
     LaunchedEffect(gen) {
         val d = data ?: return@LaunchedEffect
+        if (jumped) return@LaunchedEffect
+        jumped = true
         if (d.today.isEmpty() || d.monday != mondayOf(d.today) || d.days.firstOrNull()?.date == d.today) return@LaunchedEffect
         val index = d.days.indexOfFirst { it.date == d.today }
         if (index < 0) return@LaunchedEffect
