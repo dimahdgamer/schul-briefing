@@ -2595,3 +2595,5 @@ kbd {
   align-items: flex-start;
   font-size: 13.5px;
 }
+
+.tag.countdown { font-variant-numeric: tabular-nums; }

@@ -251,6 +251,7 @@ function updateNow(main, dayIso) {
   const now = new Date();
   const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const minutes = now.getHours() * 60 + now.getMinutes();
+  const seconds = minutes * 60 + now.getSeconds();
   main.querySelectorAll(".lesson").forEach((el) => {
     const start = minutesOf(el.dataset.start);
     const end = minutesOf(el.dataset.end);
@@ -262,9 +263,15 @@ function updateNow(main, dayIso) {
     bar.hidden = !isNow;
     if (isNow) {
       bar.style.width = "100%";
-      bar.style.transform = `scaleX(${(minutes - start) / (end - start)})`;
-      const left = end - minutes;
-      el.querySelector(".lesson-state").innerHTML = `<span class="tag">noch ${left} Min.</span>`;
+      bar.style.transform = `scaleX(${(seconds - start * 60) / ((end - start) * 60)})`;
+      const leftSec = end * 60 - seconds;
+      // In den letzten 15 Minuten läuft der Countdown mit Sekunden
+      const text = leftSec <= 15 * 60
+        ? `noch ${Math.floor(leftSec / 60)}:${String(leftSec % 60).padStart(2, "0")}`
+        : `noch ${end - minutes} Min.`;
+      const tag = el.querySelector(".lesson-state .tag.countdown");
+      if (tag) tag.textContent = text;
+      else el.querySelector(".lesson-state").innerHTML = `<span class="tag countdown">${text}</span>`;
     }
   });
 }
@@ -362,7 +369,7 @@ export async function render(main, params, ctx) {
 
   updateNow(main, day.date);
   updateBus(main);
-  const timer = setInterval(() => updateNow(main, day.date), 30_000);
+  const timer = setInterval(() => updateNow(main, day.date), 1_000);
   const busTimer = setInterval(() => updateBus(main), 60_000);
   return () => {
     clearInterval(timer);
