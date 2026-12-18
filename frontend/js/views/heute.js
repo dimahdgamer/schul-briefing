@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { editCourse } from "../forms.js";
+import { openSheet } from "../sheet.js";
 import {
   errorState, esc, icon, inDays, isNoLessonPlaceholder, minutesOf, plural, query, relativeDay,
   shortDate, skeleton, stateTag, timeAgo, toast,
@@ -25,7 +26,7 @@ function lede(day) {
 function lessonRow(lesson, index) {
   const meta = [];
   const isExam = lesson.state === "exam";
-  if (isExam || lesson.state === "external" || lesson.lesson_count > 1) {
+  if (isExam || lesson.course_id || lesson.lesson_count > 1) {
     meta.push(`<span class="mono">${esc(lesson.start)}–${esc(lesson.end)} Uhr</span>`);
   }
   if (lesson.state === "substitution" && lesson.original_subject && lesson.original_subject !== lesson.subject) {
@@ -40,8 +41,12 @@ function lessonRow(lesson, index) {
   // Eine Klausur hat keine Stundennummer: der Anfangsbuchstabe der Art (K, T) steht an ihrer Stelle
   const hour = isExam ? (lesson.exam_type || "K")[0].toUpperCase() : lesson.hour || "–";
   const tag = isExam ? `<span class="tag red">${esc(lesson.exam_type || "Klausur")}</span>` : stateTag(lesson.state);
+  // Eigener Unterricht lässt sich antippen, um ihn an diesem Tag ausfallen zu lassen
+  const own = lesson.course_id
+    ? ` data-course="${esc(lesson.course_id)}" data-date="${esc(lesson.date)}" data-cancelled="${lesson.own_cancelled ? "1" : ""}" data-subject="${esc(lesson.subject)}" role="button" tabindex="0" aria-label="${esc(lesson.subject)}: ${lesson.own_cancelled ? "findet doch statt?" : "ausfallen lassen?"}"`
+    : "";
   return `
-    <li class="lesson is-${esc(lesson.state)} reveal" style="--i:${index}" data-start="${esc(lesson.start)}" data-end="${esc(lesson.end)}">
+    <li class="lesson is-${esc(lesson.state)}${lesson.course_id ? " is-own" : ""} reveal" style="--i:${index}" data-start="${esc(lesson.start)}" data-end="${esc(lesson.end)}"${own}>
       <div class="lesson-time">
         <span class="lesson-hour">${esc(hour)}</span>
         <span class="lesson-clock">${esc(lesson.start)}</span>
@@ -276,6 +281,21 @@ function updateNow(main, dayIso) {
   });
 }
 
+// Eigenen Unterricht an einem Tag ausfallen lassen oder wieder stattfinden lassen
+function toggleCourse({ course, date, cancelled, subject }, ctx) {
+  const isCancelled = cancelled === "1";
+  openSheet({
+    title: `${subject} am ${shortDate(date)}`,
+    fields: [],
+    submitLabel: isCancelled ? "Findet doch statt" : "Fällt aus",
+    onSubmit: async () => {
+      await api(`/own/courses/${encodeURIComponent(course)}/cancel`, { method: "POST", body: { date, cancelled: !isCancelled } });
+      toast(isCancelled ? `${subject} findet statt` : `${subject} fällt aus`);
+      ctx.rerender();
+    },
+  });
+}
+
 export async function render(main, params, ctx) {
   main.innerHTML = skeleton(5);
   let data;
@@ -349,6 +369,17 @@ export async function render(main, params, ctx) {
   });
 
   main.querySelector("[data-action=add-course]")?.addEventListener("click", () => editCourse(null, ctx));
+
+  main.querySelectorAll("[data-course]").forEach((row) => {
+    const open = () => toggleCourse(row.dataset, ctx);
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        open();
+      }
+    });
+  });
 
   main.querySelector("[data-action=sync]").addEventListener("click", async (event) => {
     const button = event.currentTarget;

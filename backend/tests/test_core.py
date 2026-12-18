@@ -677,6 +677,24 @@ def test_course_in_calendar_feed():
     assert "DTSTART:20261008T130000Z" in body and "DTEND:20261008T151500Z" in body  # 15:00–17:15 MESZ
 
 
+def test_course_cancelled_on_one_day_only(calendar):
+    course = russian(cancelled_dates=["2026-10-15"])
+    out = own.course_lessons([course], date(2026, 10, 5), date(2026, 10, 16), calendar.in_official_holiday)
+    assert [(l["date"], l["state"], l["own_cancelled"]) for l in out] == [
+        ("2026-10-08", "external", False), ("2026-10-15", "cancelled", True)]
+    assert out[1]["course_id"] == course["id"]
+    summary = briefing.day_summary(date(2026, 10, 15), out[1:], [], [], [], set(), calendar)
+    assert summary["all_cancelled"] and summary["changes"] == []  # selbst eingetragen, keine Änderung
+
+
+def test_set_course_cancelled_adds_removes_and_forgets_old_days():
+    course = {"id": "own-1", "cancelled_dates": ["2025-01-01", "2026-10-08"]}
+    added = own.set_course_cancelled(course, "2026-10-15", True, date(2026, 10, 1))
+    assert added["cancelled_dates"] == ["2026-10-08", "2026-10-15"]  # 2025-01-01 ist älter als ein Jahr
+    assert own.set_course_cancelled(added, "2026-10-08", False, date(2026, 10, 1))["cancelled_dates"] == ["2026-10-15"]
+    assert own.set_course_cancelled(added, "2026-10-15", True, date(2026, 10, 1))["cancelled_dates"] == added["cancelled_dates"]
+
+
 def test_course_input_validation():
     ok = own.clean_course({"subject": " Russisch ", "weekdays": "3", "start": "15:00", "end": "17:15", "place": "Andere Schule"})
     assert ok == {"subject": "Russisch", "weekdays": [3], "start": "15:00", "end": "17:15",

@@ -712,6 +712,32 @@ def test_course_shows_in_day_and_week_and_follows_leave(client):
     assert day["all_cancelled"] and day["start"] == ""
 
 
+def test_course_can_be_cancelled_for_one_day(client):
+    http, _ = client
+    http.post("/api/login", json={"password": "geheim"})
+    item = http.post("/api/own/courses", json=COURSE).json()
+    url = f"/api/own/courses/{item['id']}/cancel"
+    assert http.post(url, json={"date": "2026-10-08", "cancelled": True}).status_code == 200
+    day = http.get("/api/overview?date=2026-10-08").json()["day"]
+    russian = [l for l in day["lessons"] if l["subject"] == "Russisch"]
+    assert [(l["state"], l["own_cancelled"], l["course_id"]) for l in russian] == [("cancelled", True, item["id"])]
+    assert day["changes"] == []
+    # Die Woche danach findet Russisch statt
+    assert [l["state"] for l in http.get("/api/overview?date=2026-10-15").json()["day"]["lessons"]
+            if l["subject"] == "Russisch"] == ["external"]
+
+    # Bearbeiten lässt den Ausfall stehen
+    http.put(f"/api/own/courses/{item['id']}", json=dict(COURSE, place="Gymnasium"))
+    assert http.get("/api/own").json()["courses"][0]["cancelled_dates"] == ["2026-10-08"]
+
+    http.post(url, json={"date": "2026-10-08", "cancelled": False})
+    day = http.get("/api/overview?date=2026-10-08").json()["day"]
+    assert [l["state"] for l in day["lessons"] if l["subject"] == "Russisch"] == ["external"]
+
+    assert http.post("/api/own/courses/own-gibtsnicht/cancel", json={"date": "2026-10-08"}).status_code == 404
+    assert http.post(url, json={"date": "kein Datum"}).status_code == 400
+
+
 def test_course_is_not_touched_by_a_school_free_day(client):
     """Ein Lehrertag oder Studientag deiner Schule betrifft nur die Schule, Russisch findet statt."""
     http, main = client

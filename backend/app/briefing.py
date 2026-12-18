@@ -85,7 +85,11 @@ def day_summary(
         "leaves": day_leaves,
         "full_leave": any(not l.get("hour_from") for l in day_leaves),  # ganzer Tag beurlaubt
         # Klausur, Beurlaubung und eigener Unterricht sind keine Änderungen des Plans
-        "changes": [l for l in day_lessons if l["state"] not in ("regular", "exam", "leave", "external")],
+        # Selbst ausfallen gelassener eigener Unterricht ebenso wenig
+        "changes": [
+            l for l in day_lessons
+            if l["state"] not in ("regular", "exam", "leave", "external") and not l.get("own_cancelled")
+        ],
         "homework_due": [dict(h, done=h["id"] in done_ids) for h in hw_due],
         "exams_today": [e for e in exams if e["date"] == iso],
         "exams_upcoming": upcoming_exams,

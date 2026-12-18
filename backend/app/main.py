@@ -361,7 +361,26 @@ async def own_update(kind: str, item_id: str, body: dict[str, Any]) -> dict[str,
     if not any(i["id"] == item_id for i in items):
         raise HTTPException(status_code=404, detail="Eintrag nicht gefunden")
     updated = {"id": item_id, **cleaned}
+    previous = next(i for i in items if i["id"] == item_id)
+    if kind == "courses" and previous.get("cancelled_dates"):
+        updated["cancelled_dates"] = previous["cancelled_dates"]  # Bearbeiten lässt die Ausfälle stehen
     service.db.set(f"own_{kind}", [updated if i["id"] == item_id else i for i in items])
+    return updated
+
+
+@app.post("/api/own/courses/{item_id}/cancel", dependencies=[Depends(require_auth)])
+async def own_course_cancel(item_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    """Eigenen Unterricht an einem Tag ausfallen lassen (`cancelled: true`) oder wieder stattfinden lassen."""
+    try:
+        day = own._day(body.get("date"), "Datum")
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from None
+    items = service.own("courses")
+    course = next((i for i in items if i["id"] == item_id), None)
+    if course is None:
+        raise HTTPException(status_code=404, detail="Eintrag nicht gefunden")
+    updated = own.set_course_cancelled(course, day, bool(body.get("cancelled", True)), service.today())
+    service.db.set("own_courses", [updated if i["id"] == item_id else i for i in items])
     return updated
 
 

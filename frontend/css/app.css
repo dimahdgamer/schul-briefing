@@ -841,6 +841,14 @@ button.card:hover {
   background: var(--muted);
   opacity: 0.5;
 }
+.lesson.is-own {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lesson.is-own:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 .lesson.is-leave .lesson-subject,
 .lesson.is-leave .lesson-hour {
   color: var(--faint);

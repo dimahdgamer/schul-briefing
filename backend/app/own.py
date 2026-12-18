@@ -268,7 +268,8 @@ def course_lessons(
     """Wiederkehrender eigener Unterricht (z. B. ein Kurs an einer anderen Schule) als Stunden.
 
     Er fällt in Schulferien und an Feiertagen aus (`is_off`), nicht aber an schulfreien Tagen nur der
-    eigenen Schule. Eine Beurlaubung betrifft ihn (`mark_leave`), Klausuren verdrängen ihn nicht."""
+    eigenen Schule. Eine Beurlaubung betrifft ihn (`mark_leave`), Klausuren verdrängen ihn nicht.
+    Einzelne Tage lassen sich selbst ausfallen lassen (`cancelled_dates`), dann ist die Stunde Entfall."""
     out: list[dict[str, Any]] = []
     day = first
     while day <= last:
@@ -279,8 +280,11 @@ def course_lessons(
                     continue
                 if (course.get("from") and iso < course["from"]) or (course.get("to") and iso > course["to"]):
                     continue
+                cancelled = iso in (course.get("cancelled_dates") or [])
                 out.append({
                     "id": f"course:{course['id']}:{iso}",
+                    "course_id": course["id"],
+                    "own_cancelled": cancelled,
                     "date": iso,
                     "hour": bell.hour_span(course["start"], course["end"]),
                     "start": course["start"],
@@ -290,7 +294,7 @@ def course_lessons(
                     "course": "",
                     "teacher": "",
                     "room": course.get("place") or "",
-                    "state": "external",
+                    "state": "cancelled" if cancelled else "external",
                     "original_subject": "",
                     "original_teacher": "",
                     "original_room": "",
@@ -298,6 +302,15 @@ def course_lessons(
                 })
         day += timedelta(days=1)
     return out
+
+
+def set_course_cancelled(course: dict[str, Any], day: str, cancelled: bool, today: date) -> dict[str, Any]:
+    """Kurs mit einem Tag mehr oder weniger in `cancelled_dates`. Tage älter als ein Jahr fallen weg."""
+    keep = (today - timedelta(days=365)).isoformat()
+    dates = {d for d in course.get("cancelled_dates") or [] if d >= keep and d != day}
+    if cancelled:
+        dates.add(day)
+    return dict(course, cancelled_dates=sorted(dates))
 
 
 def mark_leave(lessons: list[dict[str, Any]], leaves: list[dict[str, Any]]) -> list[dict[str, Any]]:
