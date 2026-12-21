@@ -51,6 +51,7 @@ result=0
 for device in $devices; do
     xcrun simctl boot "$device" 2>/dev/null || true
     xcrun simctl bootstatus "$device" -b >/dev/null
+    xcrun simctl ui "$device" appearance "${APPEARANCE:-dark}"
     if ! run_tests "$device"; then
         # A slow simulator sometimes does not start the test runner. Then try one more time.
         if grep -q 'failed to initialize for UI testing' build/ui-run.log; then

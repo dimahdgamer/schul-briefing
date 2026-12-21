@@ -32,7 +32,9 @@ func homeworkLabel(_ key: String, _ today: String) -> String {
     if key == OLDER { return "Frühere" }
     let label = relativeDay(key, today)
     if label.isEmpty { return key }
-    return label + (daysBetween(today, key) > 1 ? " · " + shortDate(key) : "")
+    let date = shortDate(key)
+    // From one week ahead, the label is already the date.
+    return label + (daysBetween(today, key) > 1 && label != date ? " · " + date : "")
 }
 
 func homeworkGroups(_ visible: [Homework], _ today: String) -> [HomeworkGroup] {

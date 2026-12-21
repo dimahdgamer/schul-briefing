@@ -264,8 +264,6 @@ private struct HeaderActions: View {
                 .frame(width: 21, height: 21)
                 .foregroundStyle(SchoolColor.ink)
                 .frame(width: 44, height: 44)
-                .background(current == target ? SchoolColor.sunken : Color.clear,
-                            in: RoundedRectangle(cornerRadius: SchoolRadius.header))
                 .overlay(alignment: .topTrailing) {
                     if count > 0 {
                         Circle().fill(SchoolColor.amber).frame(width: 8, height: 8)
@@ -278,5 +276,6 @@ private struct HeaderActions: View {
         .hoverEffect(.highlight)
         .accessibilityLabel(target.title)
         .accessibilityValue(count == 0 ? "" : String(count))
+        .accessibilityAddTraits(current == target ? .isSelected : [])
     }
 }

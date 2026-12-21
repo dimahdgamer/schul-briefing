@@ -272,7 +272,7 @@ private struct WeekNote: View {
     var fill = false
 
     var body: some View {
-        Text(message)
+        Text(hyphenated(message))
             .font(SchoolFont.mini)
             .foregroundStyle(SchoolColor.muted)
             .padding(14)
@@ -411,12 +411,16 @@ private struct MiniWeekRow: View {
     private var narrowCell: some View {
         VStack(alignment: .leading, spacing: 4) {
             if symbol == nil {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(hour).font(SchoolFont.miniHour).foregroundStyle(SchoolColor.faint).fixedSize()
-                    Spacer(minLength: 0)
-                    if !right.isEmpty {
-                        Text(right).font(SchoolFont.miniRoom).foregroundStyle(SchoolColor.muted)
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                // A long room name gets its own line when the column is narrow.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        hourText
+                        Spacer(minLength: 0)
+                        roomText.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        hourText
+                        roomText.minimumScaleFactor(0.8)
                     }
                 }
             }
@@ -438,6 +442,14 @@ private struct MiniWeekRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
+    }
+
+    private var hourText: some View {
+        Text(hour).font(SchoolFont.miniHour).foregroundStyle(SchoolColor.faint).fixedSize()
+    }
+
+    private var roomText: some View {
+        Text(right).font(SchoolFont.miniRoom).foregroundStyle(SchoolColor.muted).lineLimit(1)
     }
 
     private var listRow: some View {

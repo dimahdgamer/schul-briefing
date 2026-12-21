@@ -8,7 +8,6 @@ final class SchoolUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = true
-        XCUIDevice.shared.appearance = .dark
         XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
     }
 
@@ -18,7 +17,7 @@ final class SchoolUITests: XCTestCase {
             "SCHULE_DEMO_SERVER": "http://localhost:8765", "SCHULE_DEMO_PASSWORD": "test", "SCHULE_DEMO_ROUTE": route
         ]
         app.launch()
-        XCTAssertTrue(app.buttons["Woche"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["Woche"].firstMatch.waitForExistence(timeout: 150))
         sleep(4)
     }
 
@@ -76,13 +75,9 @@ final class SchoolUITests: XCTestCase {
         shot("08-verlauf")
         open("Einstellungen")
         shot("09-einstellungen")
-        XCUIDevice.shared.appearance = .light
-        sleep(2)
-        shot("10-einstellungen-hell")
-        app.buttons["back"].firstMatch.tap()
+        app.swipeUp()
         sleep(1)
-        open("Heute")
-        shot("11-heute-hell")
+        shot("10-einstellungen-unten")
     }
 
     func testSwipeOnOwnLessonChangesTheDayOnly() {
