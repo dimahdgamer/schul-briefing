@@ -15,3 +15,5 @@ android/.gradle/
 android/.kotlin/
 android/.idea/
 *.iml
+# Übergabe-Paket für die iOS-App (lokal erzeugt)
+ios-paket/
