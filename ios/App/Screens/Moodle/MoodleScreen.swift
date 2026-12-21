@@ -26,9 +26,17 @@ final class MoodlePageModel {
             previousRoute = route
         }
         let api = model.api
-        if overview == nil && course == nil {
+        // Show the stored page at once. The server answer replaces it.
+        if overview == nil {
             let cached: MoodleOverview? = await api.cached("/moodle")
-            if request == identifier, !Task.isCancelled { overview = cached }
+            guard request == identifier, !Task.isCancelled else { return }
+            overview = cached
+        }
+        // An assignment must come from the server, because its text goes into the form.
+        if let course, digitsOrNull(route["assign"]) == nil, detail == nil {
+            let cached: MoodleCourseDetail? = await api.cached("/moodle/courses/\(course)")
+            guard request == identifier, !Task.isCancelled else { return }
+            detail = cached
         }
         do {
             let data: MoodleOverview = try await api.get("/moodle")
@@ -60,7 +68,12 @@ final class MoodlePageModel {
                 detail = nil
                 return
             }
-            if request == identifier { loadingError = error.localizedDescription }
+            guard request == identifier else { return }
+            // Keep a page that is already visible.
+            let shown = course == nil ? overview != nil
+                : digitsOrNull(route["assign"]) == nil ? detail != nil : assignment != nil
+            if shown { model.toast = SchoolToast(error.localizedDescription, error: true) }
+            else { loadingError = error.localizedDescription }
         }
     }
 
@@ -218,19 +231,19 @@ struct MoodleScreen: View {
                 HStack(alignment: .top, spacing: 24) {
                     MoodleList(data: data, courses: true, selectedCourse: course)
                         .frame(maxWidth: 350)
-                    coursePanel(course, split: true)
+                    coursePanel(course)
                 }
             } else {
-                coursePanel(course, split: false)
+                coursePanel(course)
             }
         } else {
             MoodleList(data: data, courses: route["tab"] == "kurse")
         }
     }
 
-    @ViewBuilder private func coursePanel(_ course: Int64, split: Bool) -> some View {
+    @ViewBuilder private func coursePanel(_ course: Int64) -> some View {
         if let detail = page.detail, detail.course.id == course {
-            MoodleCourseView(detail: detail, split: split).id(course)
+            MoodleCourseView(detail: detail).id(course)
         } else {
             SkeletonPage(rows: 5)
         }

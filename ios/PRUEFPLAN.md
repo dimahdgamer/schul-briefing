@@ -56,6 +56,7 @@ Für den vollständigen Durchlauf den Ordner `ios` im Hauptverzeichnis nutzen. D
 
 - [ ] Referenzen 15 bis 17 abgleichen. Beim Öffnen des Verlaufs muss der Hinweis auf neue Einträge verschwinden. Weitere Einträge nachladen.
 - [ ] Alle für die jeweilige Rolle sichtbaren Gruppen öffnen. Speicherverhalten, Benachrichtigungseinstellungen, Briefing, Abruf, Bus, Kalender-Abo, eigenen Unterricht und Freunde prüfen. Kalenderlinks und Einladungen im Testkonto belassen.
+- [ ] Unter **Benachrichtigungen** die Testmitteilung senden und antippen, der Verlauf muss sich öffnen. Eine Klausur für morgen eintragen und die Erinnerung zur eingestellten Uhrzeit abwarten.
 - [ ] System, Hell und Dunkel nacheinander einstellen. Abmeldung zuerst abbrechen und dann bestätigen. Beim Kontowechsel dürfen keine früheren Entwürfe oder Dateien angezeigt werden.
 
 ### Etappe 7 · Weitere Widgets und Live Activity
@@ -79,7 +80,7 @@ Für den vollständigen Durchlauf den Ordner `ios` im Hauptverzeichnis nutzen. D
 
 ### Etappe 8 · iPad und Bedienungshilfen
 
-- [ ] Mit einer geöffneten Moodle-Aufgabe oder Unterhaltung drehen und die Fensterbreite ändern. Die gewählte Unterseite soll erhalten bleiben. Seitenleiste aus- und einblenden. Post mit geöffneter Unterhaltung und Moodle ab 1.100 Punkten Inhaltsbreite zweispaltig prüfen.
+- [ ] Mit einer geöffneten Moodle-Aufgabe oder Unterhaltung drehen und die Fensterbreite ändern. Die gewählte Unterseite soll erhalten bleiben. Seitenleiste ein- und ausklappen, die Symbole bleiben dabei sichtbar. Post mit geöffneter Unterhaltung und Moodle ab 1.100 Punkten Inhaltsbreite zweispaltig prüfen.
 - [ ] Die iPad-Referenzen im Hoch- und Querformat vergleichen. Gleiche Stunden müssen im Wochenraster auch bei Lücken und zusätzlichen Klausuren auf gleicher Höhe stehen.
 - [ ] Mit externer Tastatur **⌘1–⌘5** für die verfügbaren Bereiche, **⌘R** zum Neuladen, **⌘N** für einen neuen Eintrag, **⌘,** für die Einstellungen und die Pfeiltasten für Tag und Woche testen. **⌘↩** in Post muss die Bestätigung öffnen.
 - [ ] Fette Schrift, VoiceOver und Dynamic Type bis mindestens „Bedienungshilfen 2“ einschalten. Beschriftungen, Reihenfolge, horizontale Reiter, Schaltflächen, Formularblätter und Zeigereffekte prüfen.

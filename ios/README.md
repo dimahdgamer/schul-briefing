@@ -23,15 +23,18 @@ In Xcode das Schema **Schule** und einen iPhone- oder iPad-Simulator auswählen.
 | Bereich | Inhalt |
 |---|---|
 | `App/Screens` | Login, Heute, Woche, Aufgaben, Moodle, Post, Verlauf und Einstellungen |
-| `App/Navigation` | Navigation pro Bereich, Seitenleiste, Schnellaktionen, URL-Schema und Tastatur |
+| `App/Navigation` | Navigation pro Bereich, System-Tab-Leiste, eigene iPad-Seitenleiste, Schnellaktionen, URL-Schema und Tastatur |
 | `App/Files` | Quick Look, Teilen und Safari |
 | `Shared` | API, Modelle, Fachlogik, Design, App Group, Cache und gemeinsame Intents |
 | `Widgets` | W1 bis W13, Zeitleisten, Vorschauen, Live Activity und zwei Controls |
 | `Tests` | XCTest mit 37 JSON-Beispielen und zusätzlichen Grenzfällen |
 | `Config`, `project.yml` | Plists, Entitlements, Targets und Schema |
-| `scripts` | Simulatorprüfung und IPA-Erzeugung |
+| `UITests` | Bedienung im Simulator mit Bildern aller Seiten |
+| `scripts` | Simulatorprüfung, Oberflächentests und IPA-Erzeugung |
 
-Die installierbaren Targets heißen **Schule** und **SchuleWidgets**. **SchuleTests** ist auf den Simulator beschränkt. Die Projektdatei wird von XcodeGen erzeugt. Alle App-Funktionen verwenden Apple-Frameworks. Der Server bleibt unverändert. Die App registriert keinen Remote-Push.
+Die installierbaren Targets heißen **Schule** und **SchuleWidgets**. **SchuleTests** ist auf den Simulator beschränkt. Die Projektdatei wird von XcodeGen erzeugt. Alle App-Funktionen verwenden Apple-Frameworks. **SchuleUITests** bedient die App gegen den Demo-Server (`scripts/ui-tests.sh`) und speichert Bilder aller Seiten in `build/screenshots`. Der Server bleibt unverändert.
+
+**Mitteilungen** · Ein kostenloser Apple-Account erlaubt keinen Remote-Push. Die App fragt deshalb selbst beim Server nach, wenn iOS ihr oder einem Widget Zeit gibt, und zeigt Neuigkeiten als lokale Mitteilung (`NoticeCenter`, `NoticeLogic`). Klausur-Erinnerungen und Briefing plant sie voraus, sie kommen zur eingestellten Uhrzeit.
 
 ## App Group und SideStore
 

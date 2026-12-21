@@ -2,19 +2,10 @@ import SwiftUI
 
 struct MoodleCourseView: View {
     let detail: MoodleCourseDetail
-    let split: Bool
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         let course = detail.course
         VStack(alignment: .leading, spacing: 0) {
-            if !split {
-                SchoolButton("Kurse", kind: .ghost, symbol: "arrow-left", small: true) {
-                    model.open(HashRoute("moodle", ["tab": "kurse"]))
-                }
-                .padding(.leading, -12)
-                .padding(.bottom, 6)
-            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     MoodleTitle(title: course.name, course: true).fixedSize()

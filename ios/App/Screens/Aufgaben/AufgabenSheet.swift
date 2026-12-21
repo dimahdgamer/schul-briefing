@@ -33,7 +33,9 @@ struct AufgabenSheet: View {
                     footer
                 }
                 .disabled(busy)
-                .padding(18)
+                .padding(.horizontal, 18)
+                .padding(.top, 26)
+                .padding(.bottom, 18)
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .onChange(of: message) { _, value in

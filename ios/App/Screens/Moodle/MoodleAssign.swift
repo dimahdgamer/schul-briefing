@@ -12,10 +12,7 @@ struct MoodleAssignView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 10) {
-                SchoolButton(assignment.course.name, kind: .ghost, symbol: "arrow-left", small: true) {
-                    model.open(HashRoute("moodle", ["course": String(assignment.course.id)]))
-                }
-                .padding(.leading, -12)
+                Text(assignment.course.name).font(SchoolFont.body).foregroundStyle(SchoolColor.muted)
                 MoodleTitle(title: assignment.name, course: true)
                 tiles.padding(.top, 4)
             }

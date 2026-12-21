@@ -173,7 +173,9 @@ private struct SendDialog: View {
                     .hoverEffect(.highlight)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(18)
+                .padding(.horizontal, 18)
+                .padding(.top, 26)
+                .padding(.bottom, 18)
                 .frame(maxWidth: 520, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
