@@ -59,7 +59,7 @@ sign_bundle() {
     plutil -lint "$entitlements"
     codesign -f -s - --entitlements "$entitlements" "$bundle"
     codesign --verify --strict "$bundle"
-    codesign -d --entitlements - "$bundle" > "$signed"
+    codesign -d --xml --entitlements - "$bundle" > "$signed"
     group=$("$plist_buddy" -c 'Print :com.apple.security.application-groups:0' "$signed") \
         || fail "In der Signatur von $target fehlt die App Group."
     [[ "$group" == "group.$app_id" ]] || fail "Falsche App Group „$group“ für $target."
