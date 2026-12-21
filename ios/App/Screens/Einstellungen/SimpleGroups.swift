@@ -36,6 +36,7 @@ struct NotificationsGroup: View {
         }
     }
 
+    @ViewBuilder
     private func heading(_ title: String) -> some View {
         SchoolDivider()
         Text(title).font(SchoolFont.groupLabel).foregroundStyle(SchoolColor.muted)
