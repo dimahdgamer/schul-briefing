@@ -1,6 +1,7 @@
 # Bei jedem Push, der ios/ ändert: die iOS-App auf einem Mac von GitHub bauen
-# und die Tests im Simulator laufen lassen. Es entsteht keine installierbare IPA,
-# dafür fehlt die Signatur. Die IPA baut ios/scripts/build-ipa.sh auf dem eigenen Mac.
+# und die Tests im Simulator laufen lassen. Danach baut ios/scripts/build-ipa.sh
+# die ad hoc signierte IPA für SideStore (Datei "Schule-ipa" unter Artifacts).
+# SideStore signiert sie beim Installieren mit der eigenen Apple-ID.
 # Die Fehlermeldungen stehen in der Zusammenfassung des Laufs und als Datei
 # "ios-fehler" unter Artifacts, zum Weitergeben an ChatGPT.
 
@@ -46,14 +47,20 @@ jobs:
         id: test
         run: bash scripts/test-simulator.sh
 
-      - name: Release für iPhone bauen (ohne Signatur)
+      - name: Release bauen und IPA für SideStore packen
         id: release
         if: success() || failure()
         run: |
           set -o pipefail
-          xcodebuild -project Schule.xcodeproj -scheme Schule -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/release.log
+          bash scripts/build-ipa.sh 2>&1 | tee build/release.log
+
+      - name: IPA hochladen
+        if: steps.release.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Schule-ipa
+          path: ios/build/Schule.ipa
+          if-no-files-found: error
 
       - name: Fehler sammeln
         if: always()
@@ -67,7 +74,7 @@ jobs:
             grep -E ': (error|fatal error):|error: -|Test Case .* failed|\*\* (BUILD|TEST) FAILED' build/simulator.log | sort -u || true
             echo
             echo "== Release =="
-            grep -E ': (error|fatal error):|\*\* BUILD FAILED' build/release.log | sort -u || true
+            grep -E ': (error|fatal error):|\*\* BUILD FAILED|Fehler beim IPA-Bau' build/release.log | sort -u || true
           } > build/fehler.txt
           {
             echo '### iOS-Build'
