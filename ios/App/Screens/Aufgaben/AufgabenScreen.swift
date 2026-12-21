@@ -9,7 +9,7 @@ struct AufgabenScreen: View {
     @State private var state = AufgabenState()
     @State private var retry = 0
     @State private var forward = true
-    @GestureState private var drag: CGFloat = 0
+    @State private var pager = DayPager()
     @Namespace private var marking
     let route: HashRoute
 
@@ -33,9 +33,9 @@ struct AufgabenScreen: View {
                     .transition(transition)
             }
             .padding(.top, tab == "hausaufgaben" ? 28 : 18)
-            .offset(x: reduceMotion ? 0 : drag)
-            .contentShape(Rectangle())
-            .simultaneousGesture(swipe)
+            .modifier(PagerSwipe(pager: pager, canStep: { TABS.indices.contains(index + $0) }) { delta in
+                if TABS.indices.contains(index + delta) { select(TABS[index + delta], animated: false) }
+            })
             .clipped()
         }
         .onChange(of: tab) { _, _ in
@@ -203,27 +203,14 @@ struct AufgabenScreen: View {
         .accessibilityLabel("Ansicht")
     }
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 18)
-            .updating($drag) { value, offset, _ in
-                let distance = value.translation.width
-                guard abs(distance) > abs(value.translation.height) * 1.4 else { return }
-                let edge = (distance > 0 && index == 0) || (distance < 0 && index == TABS.count - 1)
-                offset = distance * (edge ? 0.25 : 0.5)
-            }
-            .onEnded { value in
-                let distance = value.translation.width
-                guard abs(distance) > abs(value.translation.height) * 1.4,
-                      abs(distance) > 72 || abs(value.velocity.width) > 1200 else { return }
-                let next = index + (distance < 0 ? 1 : -1)
-                if TABS.indices.contains(next) { select(TABS[next]) }
-            }
-    }
-
-    private func select(_ name: String) {
+    private func select(_ name: String, animated: Bool = true) {
         guard name != tab else { return }
         forward = (TABS.firstIndex(of: name) ?? 0) > index
         state.failure = nil
+        guard animated else {
+            model.navigation.setRoot(HashRoute.parse(tabHash(name)))
+            return
+        }
         withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .timingCurve(0.16, 1, 0.3, 1, duration: 0.32)) {
             model.navigation.setRoot(HashRoute.parse(tabHash(name)))
         }

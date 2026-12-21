@@ -16,7 +16,7 @@ struct DaySection<Content: View>: View {
                 if showAll {
                     Spacer()
                     Button("Alle") { model.open(HashRoute("aufgaben")) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pagerRow)
                         .font(SchoolFont.sectionLink).foregroundStyle(SchoolColor.muted)
                         .hoverEffect()
                 }
@@ -64,7 +64,7 @@ struct DayTasks: View {
                                              tone: index < exams.today.count ? .red : .neutral,
                                              tag: exam.type, aside: examAside(exam, day.date))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pagerRow)
                             .hoverEffect()
                         }
                     }
@@ -97,7 +97,7 @@ struct DayTasks: View {
                         .contentShape(Rectangle())
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pagerRow)
                 .hoverEffect()
                 .padding(.top, SchoolSpacing.sectionGap)
             }
@@ -135,7 +135,7 @@ struct DayTasks: View {
                 .padding(.vertical, 14)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pagerRow)
             .hoverEffect()
             .disabled(pending.contains(task.id))
             .accessibilityLabel(task.subject + " erledigt")
@@ -262,7 +262,7 @@ struct TodayFooter: View {
             Text(syncing ? "Wird abgerufen …" : "Jetzt abrufen")
                 .underline().foregroundStyle(syncing ? SchoolColor.faint : SchoolColor.muted)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pagerRow)
         .hoverEffect()
         .disabled(syncing)
     }

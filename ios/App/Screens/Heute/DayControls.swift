@@ -53,7 +53,7 @@ struct DayControls: View {
             Button { model.open(HashRoute(tab.key)) } label: {
                 Text(reset).underline().foregroundStyle(SchoolColor.ink)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pagerRow)
             .hoverEffect()
         }
     }
@@ -72,7 +72,7 @@ struct DayControls: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pagerRow)
         .hoverEffect()
         .accessibilityLabel(forward ? next : previous)
     }
@@ -90,34 +90,9 @@ struct CourseLink: View {
                 .font(SchoolFont.linkButton).foregroundStyle(SchoolColor.muted)
                 .frame(minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pagerRow)
         .hoverEffect()
         .keyboardShortcut(active ? KeyboardShortcut("n", modifiers: .command) : nil)
-    }
-}
-
-struct TimetableSwipe: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @GestureState private var offset: CGFloat = 0
-    let step: (Int) -> Void
-
-    func body(content: Content) -> some View {
-        content
-            .contentShape(Rectangle())
-            .offset(x: reduced ? 0 : offset)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 24)
-                    .updating($offset) { drag, state, _ in
-                        guard abs(drag.translation.width) > 1.5 * abs(drag.translation.height) else { return }
-                        state = min(max(drag.translation.width * 0.3, -54), 54)
-                    }
-                    .onEnded { drag in
-                        let distance = drag.translation.width
-                        guard abs(distance) > 1.5 * abs(drag.translation.height),
-                              abs(distance) > 55 || abs(drag.predictedEndTranslation.width) > 120 else { return }
-                        step(distance < 0 ? 1 : -1)
-                    }
-            )
     }
 }
 

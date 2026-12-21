@@ -97,7 +97,7 @@ struct AufgabenDisclosure<Content: View>: View {
                 }
                 .padding(16).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pagerRow)
             .hoverEffect(.highlight)
             .accessibilityValue(open ? "ausgeklappt" : "eingeklappt")
             if open { content }

@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 @MainActor
 enum Shortcuts {
@@ -21,7 +22,34 @@ enum Shortcuts {
     }
 }
 
-final class SchoolAppDelegate: NSObject, UIApplicationDelegate {
+final class SchoolAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    // Open the page that the notification is about.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let url = response.notification.request.content.userInfo["url"] as? String
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { AppModel.shared.open(HashRoute.parse(url)) }
+            completionHandler()
+        }
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

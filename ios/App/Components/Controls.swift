@@ -3,6 +3,7 @@ import SwiftUI
 struct SchoolButton: View {
     enum Kind { case standard, primary, ghost }
 
+    @Environment(\.schoolPager) private var pager
     private let title: String
     private let kind: Kind
     private let symbol: String?
@@ -26,7 +27,9 @@ struct SchoolButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if pager?.blocksTaps != true { action() }
+        } label: {
             HStack(spacing: 8) {
                 if let symbol {
                     icon(symbol).resizable().frame(width: 16, height: 16)

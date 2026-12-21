@@ -13,7 +13,8 @@ enum SchoolSpacing {
     static let navHeight: CGFloat = 64
     static let topBarHeight: CGFloat = 60
     static let maxContentWidth: CGFloat = 880
-    static let wideBreakpoint: CGFloat = 960
+    static let maxWeekWidth: CGFloat = 1240
+    static let wideBreakpoint: CGFloat = 660
     static let cardPad: CGFloat = 20
     static let tileMinHeight: CGFloat = 104
 }

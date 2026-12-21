@@ -134,6 +134,7 @@ final class SettingsStore {
                 confirmed = fresh
                 settings = try applyLocally(fresh, pending)
                 model.toast = SchoolToast(message)
+                model.checkNoticesSoon()
                 await model.api.storeCached("/settings", value: fresh)
                 if let status: SettingsStatus = try? await model.api.get("/status") {
                     next = status.nextBriefing

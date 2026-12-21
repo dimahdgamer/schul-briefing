@@ -178,7 +178,7 @@ private struct CoursePicker: View {
             .schoolInput(focused: editing)
         }
         .sheet(isPresented: $editing) {
-            SchoolSheet(label, submit: {
+            SchoolSheet(label, submitLabel: "Übernehmen", compact: true, submit: {
                 if time {
                     let clock = Berlin.calendar.dateComponents([.hour, .minute], from: selection)
                     value = String(format: "%02d:%02d", clock.hour ?? 0, clock.minute ?? 0)
@@ -202,12 +202,23 @@ struct CancelCourse: View {
     let date: String
 
     var body: some View {
-        SchoolSheet("\(lesson.subject) am \(shortDate(date))",
-                    submitLabel: lesson.ownCancelled ? "Findet doch statt" : "Fällt aus",
-                    submit: toggle) {
-            EmptyView()
+        SchoolSheet(lesson.subject, submitLabel: lesson.ownCancelled ? "Findet doch statt" : "Fällt aus",
+                    compact: true, submit: toggle) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(details).font(SchoolFont.rowTitle).foregroundStyle(SchoolColor.ink)
+                Text(lesson.ownCancelled
+                     ? "Ist als entfallen eingetragen. Findet der Termin doch statt?"
+                     : "Trägt nur diesen Termin als entfallen ein. Alle anderen bleiben.")
+                    .font(SchoolFont.bodySmall).foregroundStyle(SchoolColor.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .schoolForm()
+        .accessibilityIdentifier("cancel-course")
+    }
+
+    private var details: String {
+        let time = lesson.start.isEmpty ? "" : lesson.start + (lesson.end.isEmpty ? "" : "–" + lesson.end) + " Uhr"
+        return [longDate(date), time, lesson.room].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func toggle() async throws {

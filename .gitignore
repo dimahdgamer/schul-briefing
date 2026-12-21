@@ -20,3 +20,6 @@ ios-paket/
 # iOS-App (ios/): von XcodeGen erzeugt und Build-Ausgaben
 ios/Schule.xcodeproj/
 ios/build/
+
+# Eigene Bildschirmfotos (persönliche Daten, das Repo ist öffentlich)
+/Screenshots/

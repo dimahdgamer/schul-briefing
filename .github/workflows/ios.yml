@@ -2,8 +2,10 @@
 # und die Tests im Simulator laufen lassen. Danach baut ios/scripts/build-ipa.sh
 # die ad hoc signierte IPA für SideStore (Datei "Schule-ipa" unter Artifacts).
 # SideStore signiert sie beim Installieren mit der eigenen Apple-ID.
+# Der zweite Job startet den Demo-Server, bedient die App im iPhone- und
+# iPad-Simulator und legt Bilder aller Seiten unter "ios-screenshots" ab.
 # Die Fehlermeldungen stehen in der Zusammenfassung des Laufs und als Datei
-# "ios-fehler" unter Artifacts, zum Weitergeben an ChatGPT.
+# "ios-fehler" unter Artifacts.
 
 name: iOS
 
@@ -95,4 +97,33 @@ jobs:
             ios/build/fehler.txt
             ios/build/simulator.log
             ios/build/release.log
+          if-no-files-found: ignore
+
+  oberflaeche:
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Xcode 26 und XcodeGen
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          brew install xcodegen
+          xcodegen generate
+
+      - name: App im iPhone- und iPad-Simulator bedienen
+        run: bash scripts/ui-tests.sh
+
+      - name: Bilder und Protokolle hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-screenshots
+          path: |
+            ios/build/screenshots
+            ios/build/ui.log
+            ios/build/server.log
           if-no-files-found: ignore

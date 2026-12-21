@@ -54,9 +54,12 @@ struct BriefingGroup: View {
                     store.run("briefing") {
                         guard await store.flush() else { return }
                         let result: Delivered = try await model.api.post("/briefing/morning/send")
-                        model.toast = result.delivered > 0
+                        let push = (try await model.api.get("/briefing/morning") as BriefingPreview).push
+                        let shown = await NoticeCenter.shared.showNow(push.title, push.body, push.url ?? "/#/heute")
+                        model.checkNoticesSoon()
+                        model.toast = result.delivered > 0 || shown
                             ? SchoolToast("Briefing gesendet")
-                            : SchoolToast("Kein Gerät registriert", error: true)
+                            : SchoolToast("Mitteilungen sind auf diesem Gerät aus", error: true)
                     }
                 }
             }

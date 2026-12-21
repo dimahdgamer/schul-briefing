@@ -56,9 +56,10 @@ actor Api {
     func clearMoodle() { store.clearMoodle() }
 
     private func save(_ path: String, data: Data) async {
-        if store.cache.write(path, body: data), path == "/overview" || path.hasPrefix("/overview?") {
-            await notify(.overviewStored)
-        }
+        let overview = path == "/overview" || path.hasPrefix("/overview?")
+        // Do not reload the widgets when the server sent the same data again.
+        let same = overview && store.cache.read(path) == data
+        if store.cache.write(path, body: data), overview, !same { await notify(.overviewStored) }
     }
 
     private func revision(for path: String) -> String {

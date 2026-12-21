@@ -45,7 +45,7 @@ private struct InviteSheet: View {
     let onCreated: () async -> Void
 
     var body: some View {
-        SchoolSheet("Freund einladen", submitLabel: "Einladung erzeugen", submit: invite) {
+        SchoolSheet("Freund einladen", submitLabel: "Einladung erzeugen", compact: true, submit: invite) {
             VStack(alignment: .leading, spacing: 6) {
                 FieldLabel("Name (nur für dich sichtbar)")
                 TextField("z. B. Max", text: $label)

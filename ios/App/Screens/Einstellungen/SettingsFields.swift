@@ -159,7 +159,7 @@ struct SettingToggle: View {
                     if let help { FieldHelp(help) }
                 }
             }
-            .tint(SchoolColor.primary)
+            .tint(SchoolColor.amber)
             .accessibilityLabel(accessibility)
             .accessibilityHint(help ?? "")
         }

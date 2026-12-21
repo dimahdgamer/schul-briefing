@@ -26,6 +26,12 @@ enum SchoolColor {
     static let violetBg = Color("SchoolVioletBg")
     static let violet = Color("SchoolViolet")
     static let amber = Color("SchoolAmber")
+    // The selected tab needs a darker amber in light mode to stay legible.
+    static let tab = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.91, green: 0.70, blue: 0.29, alpha: 1)
+            : UIColor(red: 0.58, green: 0.38, blue: 0.0, alpha: 1)
+    })
     static let nowFill = Color("SchoolNowFill")
     static let backdrop = Color.black.opacity(0.45)
 }

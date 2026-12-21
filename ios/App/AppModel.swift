@@ -19,7 +19,9 @@ final class AppModel {
     private(set) var overviewError: String?
     private(set) var widgetReadAt: Date?
     private(set) var refreshRevision = 0
-    var navigation = AppNavigation()
+    var navigation = AppNavigation() {
+        didSet { showRemembered() }
+    }
     var theme: ThemeMode {
         didSet { store.prefs.theme = theme }
     }
@@ -35,6 +37,10 @@ final class AppModel {
     private var shownPath = ""
     private var activeRevision = ""
     private var badgeRevision = 0
+    // The days that this session loaded. A change of the day is then immediate.
+    @ObservationIgnored private var days: [String: OverviewDto] = [:]
+    @ObservationIgnored private var widgetReload: Task<Void, Never>?
+    @ObservationIgnored private var noticeCheck: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var api = Api(store: store) { [weak self] event in
         self?.handle(event)
     }
@@ -91,15 +97,69 @@ final class AppModel {
             open(pending)
         }
         WidgetCenter.shared.reloadAllTimelines()
+        Task {
+            #if DEBUG
+            guard !DemoStart.active else { return }
+            #endif
+            if prefs.notices, await NoticeCenter.shared.permission() == .unknown {
+                _ = await NoticeCenter.shared.requestPermission()
+            }
+            checkNoticesSoon()
+        }
     }
 
     private func handle(_ event: ApiEvent) {
         switch event {
         case .offline(let value): offline = value
         case .unauthorized: signedOut()
-        case .overviewStored:
+        case .overviewStored: reloadWidgetsSoon()
+        }
+    }
+
+    // Swipes and prefetches store many days in a short time. Reload the widgets one time after that.
+    private func reloadWidgetsSoon() {
+        guard widgetReload == nil else { return }
+        widgetReload = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.widgetReload = nil
             WidgetCenter.shared.reloadAllTimelines()
-            Task { await LessonActivityManager.shared.refreshFromCache(allowStart: false) }
+            await LessonActivityManager.shared.refreshFromCache(allowStart: false)
+        }
+    }
+
+    private func remember(_ path: String, _ value: OverviewDto) {
+        if days.count > 40 { days.removeAll() }
+        days[path] = value
+    }
+
+    private func remembered(_ path: String) -> OverviewDto? {
+        guard let value = days[path], value.today == todayIso() else { return nil }
+        return value
+    }
+
+    // Replace the day together with the route. The loading view does not appear between two days.
+    private func showRemembered() {
+        let path = navigation.overviewPath
+        guard phase == .signedIn, path != shownPath, let value = remembered(path) else { return }
+        shownPath = path
+        requestID = UUID()
+        overviewError = nil
+        overview = value
+    }
+
+    // Get the adjacent days from the disk first, then from the server when they are old.
+    func prefetchDays(_ dates: [String]) async {
+        let paths = dates.filter { parseDate($0) != nil }.map { "/overview?date=" + $0 }
+        for path in paths where remembered(path) == nil {
+            if let stored: OverviewDto = await api.cached(path), stored.today == todayIso() { remember(path, stored) }
+        }
+        do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+        for path in paths {
+            guard !Task.isCancelled, !offline, phase == .signedIn else { return }
+            if let stored = await api.cachedAt(path), Date().timeIntervalSince(stored) < 120, remembered(path) != nil { continue }
+            let revision = activeRevision
+            if let fresh: OverviewDto = try? await api.get(path), revision == activeRevision { remember(path, fresh) }
         }
     }
 
@@ -114,6 +174,9 @@ final class AppModel {
         overview = nil
         overviewError = nil
         shownPath = ""
+        days.removeAll()
+        widgetReload?.cancel()
+        widgetReload = nil
         navigation = AppNavigation()
         toast = nil
         presentation = nil
@@ -123,7 +186,21 @@ final class AppModel {
         Shortcuts.clear()
         BackgroundRefresh.cancel()
         WidgetCenter.shared.reloadAllTimelines()
-        Task { await LessonActivityManager.shared.stop() }
+        noticeCheck?.cancel()
+        noticeCheck = nil
+        Task {
+            await LessonActivityManager.shared.stop()
+            await NoticeCenter.shared.clearAll()
+        }
+    }
+
+    // Plan the reminders again after a change. The delay joins many changes into one check.
+    func checkNoticesSoon() {
+        noticeCheck?.cancel()
+        noticeCheck = Task { [api] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            await NoticeCenter.shared.check(api, show: false)
+        }
     }
 
     func open(_ route: HashRoute) {
@@ -152,11 +229,14 @@ final class AppModel {
 
     func dataChanged() async {
         guard phase == .signedIn else { return }
-        await refresh()
+        days.removeAll()
+        refreshRevision &+= 1
+        await loadOverview(complete: true)
         WidgetCenter.shared.reloadAllTimelines()
+        checkNoticesSoon()
     }
 
-    func loadOverview() async {
+    func loadOverview(complete: Bool = false) async {
         guard phase == .signedIn else { return }
         guard activeRevision == store.accountRevision else { signedOut(); return }
         let id = UUID()
@@ -165,19 +245,21 @@ final class AppModel {
         let badgeAtStart = badgeRevision
         let changed = shownPath != path
         shownPath = path
-        if changed { overview = nil }
+        if changed { overview = remembered(path) }
         overviewError = nil
         widgetReadAt = store.widgetReadAt
-        if changed, let cached: OverviewDto = await api.cached(path), cached.today == todayIso() {
+        if overview == nil, changed, let cached: OverviewDto = await api.cached(path), cached.today == todayIso() {
             guard requestID == id, !Task.isCancelled else { return }
             overview = cached
         }
         do {
             let value: OverviewDto = try await api.get(path)
             guard requestID == id, !Task.isCancelled else { return }
-            overview = value
+            remember(path, value)
+            if overview != value { overview = value }
             if badgeAtStart == badgeRevision { badge = value.unseenEvents }
-            if path != "/overview" {
+            // The widgets and the live activity use the undated overview.
+            if path != "/overview", await overviewIsOld(complete) {
                 let _: OverviewDto? = try? await api.get("/overview")
             }
             guard requestID == id, !Task.isCancelled else { return }
@@ -186,10 +268,14 @@ final class AppModel {
             return
         } catch {
             guard requestID == id else { return }
-            overviewError = error.localizedDescription
-            return
+            if overview == nil { overviewError = error.localizedDescription }
+            else if (error as? ApiError)?.status != 0 { toast = SchoolToast(error.localizedDescription, error: true) }
         }
-        if badgeAtStart == badgeRevision { await refreshBadge() }
+    }
+
+    private func overviewIsOld(_ complete: Bool) async -> Bool {
+        guard !complete, let saved = await api.cachedAt("/overview") else { return true }
+        return Date().timeIntervalSince(saved) > 300
     }
 
     func setLiveLesson(_ value: Bool) async {
@@ -204,6 +290,11 @@ final class AppModel {
 
     func enteredBackground() {
         lastBackground = Date()
+        if widgetReload != nil {
+            widgetReload?.cancel()
+            widgetReload = nil
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         if phase == .signedIn { BackgroundRefresh.schedule() }
     }
 
@@ -219,12 +310,14 @@ final class AppModel {
         }
         lastBackground = nil
         WidgetCenter.shared.reloadAllTimelines()
+        checkNoticesSoon()
         if Date().timeIntervalSince(previous) > 60 || widgetChanged { await refresh() }
     }
 
     func backgroundRefresh() async {
         guard store.role != nil, store.defaults.string(forKey: "server") == store.server else { return }
         BackgroundRefresh.schedule()
+        await NoticeCenter.shared.check(Api(store: store, timeout: 10), show: true)
         do {
             let value: OverviewDto = try await api.get("/overview")
             try Task.checkCancellation()

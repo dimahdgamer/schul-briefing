@@ -98,7 +98,10 @@ struct BusGroup: View {
                         store.run("busTest") {
                             guard await store.flush() else { return }
                             let result: BusTestResult = try await model.api.post("/bus/test")
-                            let (text, error) = busTestToast(result.sent, result.delivered, result.text)
+                            let shown = result.sent
+                                ? await NoticeCenter.shared.showNow("Bus-Check", result.text ?? "", "/#/heute") : false
+                            model.checkNoticesSoon()
+                            let (text, error) = busTestToast(result.sent, result.delivered + (shown ? 1 : 0), result.text)
                             model.toast = SchoolToast(text, error: error)
                         }
                     }

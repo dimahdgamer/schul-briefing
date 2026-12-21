@@ -42,7 +42,10 @@ struct OverviewProvider: TimelineProvider {
     }
 
     func timeline() async -> Timeline<SchoolEntry> {
+        // The widgets load in the background more frequently than the app. Use that time for the news.
+        async let notices: Void = NoticeCenter.shared.checkFromWidget()
         let data = await payload()
+        await notices
         let now = Date()
         let times = kind.timed ? WidgetClock.timeline(data.overview?.day, from: now) : [now]
         let entries = times.map { SchoolEntry(date: $0, data: data) }

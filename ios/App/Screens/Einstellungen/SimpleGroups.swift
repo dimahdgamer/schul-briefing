@@ -1,15 +1,37 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 struct NotificationsGroup: View {
     @Environment(SettingsStore.self) private var store
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var liveLesson: Bool?
+    @State private var notices: Bool?
+    @State private var permission: NoticeCenter.Permission?
 
     var body: some View {
         SettingsField {
-            SchoolNotice("Mitteilungen gibt es in der iOS-App noch nicht. Für Meldungen die Web-App nutzen.")
+            Toggle(isOn: Binding(get: { notices ?? model.prefs.notices }, set: setNotices)) {
+                VStack(alignment: .leading, spacing: 3) {
+                    FieldLabel("Mitteilungen auf diesem Gerät")
+                    FieldHelp("Klausur-Erinnerungen und Briefing kommen pünktlich. Neuigkeiten kommen verzögert, meist innerhalb von 15 bis 60 Minuten, weil iOS die App nur ab und zu nachsehen lässt.")
+                }
+            }
+            .tint(SchoolColor.amber)
+            .disabled(store.busy.contains("notices"))
+            if notices ?? model.prefs.notices {
+                if permission == .denied {
+                    SchoolNotice("Mitteilungen sind in den iOS-Einstellungen ausgeschaltet.", tone: .yellow, symbol: "warning-circle")
+                    SchoolButton("iOS-Einstellungen öffnen", small: true) {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                } else {
+                    SchoolButton("Testmitteilung senden", symbol: "bell-ringing", small: true, action: test)
+                }
+            }
         }
+        .task(id: scenePhase) { permission = await NoticeCenter.shared.permission() }
         heading("Sofort melden bei")
         ForEach(notifyRows()) { row in
             SettingToggle(row.id, store.settings[keyPath: row.keyPath], row.title, row.help)
@@ -26,13 +48,36 @@ struct NotificationsGroup: View {
                     }
                 }
             ))
-            .font(SchoolFont.fieldLabel).tint(SchoolColor.primary)
+            .font(SchoolFont.fieldLabel).tint(SchoolColor.amber)
             .disabled(store.busy.contains("liveLesson"))
         }
         SettingsField {
             SchoolButton("Widgets neu laden", symbol: "arrows-clockwise", small: true) {
                 WidgetCenter.shared.reloadAllTimelines()
             }
+        }
+    }
+
+    private func setNotices(_ value: Bool) {
+        notices = value
+        model.prefs.notices = value
+        store.run("notices") {
+            guard value else {
+                await NoticeCenter.shared.clearPlan()
+                return
+            }
+            if permission != .allowed { _ = await NoticeCenter.shared.requestPermission() }
+            permission = await NoticeCenter.shared.permission()
+            model.checkNoticesSoon()
+        }
+    }
+
+    private func test() {
+        store.run("notices") {
+            if permission == .unknown { _ = await NoticeCenter.shared.requestPermission() }
+            permission = await NoticeCenter.shared.permission()
+            let shown = await NoticeCenter.shared.showNow("Schule", "So sehen Mitteilungen aus.", "/#/verlauf")
+            if !shown { model.toast = SchoolToast("Mitteilungen sind nicht erlaubt", error: true) }
         }
     }
 

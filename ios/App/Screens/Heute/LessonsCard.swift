@@ -27,7 +27,7 @@ struct LessonsCard: View {
                         row(lesson)
                     } else {
                         Button { select(lesson) } label: { row(lesson).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pagerRow)
                             .hoverEffect()
                             .accessibilityLabel(lesson.subject + (lesson.ownCancelled ? ": findet doch statt?" : ": ausfallen lassen?"))
                             .accessibilityValue("\(lesson.start)–\(lesson.end) Uhr")

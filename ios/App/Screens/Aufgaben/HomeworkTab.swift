@@ -92,7 +92,7 @@ private struct HomeworkRow: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pagerRow)
         .hoverEffect(.highlight)
         .padding(-11).padding(.top, 1)
         .accessibilityLabel(item.subject + " erledigt")

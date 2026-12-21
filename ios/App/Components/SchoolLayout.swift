@@ -29,4 +29,13 @@ extension View {
             self
         }
     }
+
+    @ViewBuilder
+    func schoolFitted() -> some View {
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            self.presentationSizing(.fitted)
+        } else {
+            self
+        }
+    }
 }

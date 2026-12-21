@@ -4,36 +4,14 @@ struct AppShell: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var phase
-    @State private var visibility = NavigationSplitViewVisibility.all
+    @State private var collapsed = SharedStore.shared.prefs.sidebarCollapsed
+    @State private var visited: Set<Route> = []
 
     var body: some View {
         @Bindable var state = model
         let regular = sizeClass == .regular
         Group {
-            if regular {
-                NavigationSplitView(columnVisibility: $visibility) {
-                    SchoolSidebar()
-                        .navigationSplitViewColumnWidth(248)
-                } detail: {
-                    SchoolStack(tab: model.navigation.selected, regular: true)
-                        .id(model.navigation.selected)
-                }
-                .navigationSplitViewStyle(.balanced)
-            } else {
-                VStack(spacing: 0) {
-                    TabView(selection: Binding(
-                        get: { model.navigation.selected },
-                        set: { model.navigation.selected = $0 }
-                    )) {
-                        ForEach(model.tabs, id: \.self) { tab in
-                            SchoolStack(tab: tab, regular: false)
-                                .toolbar(.hidden, for: .tabBar)
-                                .tag(tab)
-                        }
-                    }
-                    SchoolTabBar()
-                }
-            }
+            if regular { wideLayout } else { phoneLayout }
         }
         .background(SchoolColor.bg)
         .background { shortcuts }
@@ -61,6 +39,43 @@ struct AppShell: View {
         }
     }
 
+    // The system tab bar has the Liquid Glass design on iOS 26 and later.
+    private var phoneLayout: some View {
+        TabView(selection: Binding(
+            get: { model.navigation.selected },
+            set: { model.navigation.select($0) }
+        )) {
+            ForEach(model.tabs, id: \.self) { tab in
+                SchoolStack(tab: tab, regular: false)
+                    .tint(SchoolColor.ink)
+                    .tabItem {
+                        Label { Text(tab.title) } icon: { TabSymbol.image(tab.symbol) }
+                    }
+                    .tag(tab)
+            }
+        }
+        .tint(SchoolColor.tab)
+    }
+
+    // Each page stays in memory after the first visit. A change of the page is then immediate.
+    private var wideLayout: some View {
+        let selected = model.navigation.selected
+        return HStack(spacing: 0) {
+            SchoolSidebar(collapsed: $collapsed)
+            ZStack {
+                ForEach(model.tabs.filter { $0 == selected || visited.contains($0) }, id: \.self) { tab in
+                    SchoolStack(tab: tab, regular: true)
+                        .opacity(tab == selected ? 1 : 0)
+                        .allowsHitTesting(tab == selected)
+                        .accessibilityHidden(tab != selected)
+                        .zIndex(tab == selected ? 1 : 0)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onChange(of: selected, initial: true) { _, tab in visited.insert(tab) }
+    }
+
     private var shortcuts: some View {
         ZStack {
             ForEach(Array(model.tabs.enumerated()), id: \.offset) { index, tab in
@@ -77,57 +92,19 @@ struct AppShell: View {
     }
 }
 
-private struct SchoolSidebar: View {
-    @Environment(AppModel.self) private var model
+// A tab item ignores a frame on its image. Draw the vector icon at the correct size.
+@MainActor
+private enum TabSymbol {
+    private static var images: [String: UIImage] = [:]
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
-                Button { model.open(HashRoute("heute")) } label: {
-                    SchoolLogo(size: 30).frame(width: 46, height: 44)
-                }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .accessibilityLabel("Schule, zur Startseite")
-                .padding(.bottom, 16)
-                ForEach(model.tabs, id: \.self) { tab in link(tab) }
-                SchoolDivider().padding(12)
-                link(.verlauf)
-                link(.einstellungen)
-            }
-            .padding(16)
-        }
-        .background(SchoolColor.bg)
-        .accessibilityLabel("Navigation")
-    }
-
-    private func link(_ route: Route) -> some View {
-        let active = model.navigation.visibleRoute == route
-        return Button {
-            if model.tabs.contains(route) {
-                model.navigation.select(route)
-            } else {
-                model.open(HashRoute(route.key))
-            }
-        } label: {
-            HStack(spacing: 12) {
-                icon(route.symbol).resizable().frame(width: 20, height: 20)
-                Text(route.title).font(SchoolFont.rowTitle)
-                Spacer(minLength: 0)
-                if route == .verlauf, model.badge > 0 {
-                    Text(String(model.badge)).font(SchoolFont.tabCount).foregroundStyle(SchoolColor.amber)
-                }
-            }
-            .foregroundStyle(active ? SchoolColor.ink : SchoolColor.muted)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(active ? SchoolColor.surface : Color.clear,
-                        in: RoundedRectangle(cornerRadius: SchoolRadius.header))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .accessibilityAddTraits(active ? .isSelected : [])
+    static func image(_ name: String) -> Image {
+        if let ready = images[name] { return Image(uiImage: ready) }
+        let size = CGSize(width: 25, height: 25)
+        let drawn = UIGraphicsImageRenderer(size: size).image { _ in
+            UIImage(named: name)?.draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(.alwaysTemplate)
+        images[name] = drawn
+        return Image(uiImage: drawn)
     }
 }
 
@@ -142,23 +119,29 @@ private struct SchoolStack: View {
             set: { model.navigation.paths[tab] = $0 }
         )) {
             VStack(spacing: 0) {
-                if !regular { TopBar() }
+                if regular { StatusCover() } else { TopBar() }
                 SchoolPage(route: model.navigation.root(tab))
             }
             .background(SchoolColor.bg)
-            .toolbar(regular ? .automatic : .hidden, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
+            .background { SwipeBack() }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: HashRoute.self) { target in
-                SchoolPage(route: target)
-                    .toolbar(.visible, for: .navigationBar)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        if !regular {
-                            ToolbarItem(placement: .topBarTrailing) { HeaderActions(current: target.route) }
-                        }
-                    }
+                VStack(spacing: 0) {
+                    TopBar(current: target.route, back: true, actions: !regular)
+                    SchoolPage(route: target)
+                }
+                .background(SchoolColor.bg)
+                .background { SwipeBack() }
+                .toolbar(.hidden, for: .navigationBar)
             }
         }
+    }
+}
+
+// Keep the scrolled content away from the status bar on the iPad.
+private struct StatusCover: View {
+    var body: some View {
+        Color.clear.frame(height: 12).background(SchoolColor.bg).accessibilityHidden(true)
     }
 }
 
@@ -181,8 +164,7 @@ private struct SchoolPage: View {
                                 if model.offline { SchoolTag("Offline", tone: .yellow) }
                                 content
                             }
-                            .frame(maxWidth: route.route == .moodle && frame.size.width >= 1100
-                                   ? .infinity : SchoolSpacing.maxContentWidth, alignment: .leading)
+                            .frame(maxWidth: contentWidth(frame.size.width), alignment: .leading)
                             .padding(.horizontal, SchoolSpacing.pagePad)
                             .padding(.top, SchoolSpacing.pageTop)
                             .padding(.bottom, SchoolSpacing.pageBottomExtra)
@@ -193,10 +175,17 @@ private struct SchoolPage: View {
                     }
                 }
             }
-            .environment(\.schoolWidth, route.route == .woche ? frame.frame(in: .global).maxX : frame.size.width)
+            .environment(\.schoolWidth, frame.size.width)
         }
         .background(SchoolColor.bg)
-        .toolbar(.hidden, for: .tabBar)
+    }
+
+    private func contentWidth(_ available: CGFloat) -> CGFloat {
+        switch route.route {
+        case .moodle where available >= 1100: return .infinity
+        case .woche: return SchoolSpacing.maxWeekWidth
+        default: return SchoolSpacing.maxContentWidth
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -214,21 +203,40 @@ private struct SchoolPage: View {
 
 private struct TopBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var current: Route? = nil
+    var back = false
+    var actions = true
 
     var body: some View {
         HStack(spacing: 8) {
-            Button {
-                model.open(HashRoute("heute"))
-            } label: {
-                SchoolLogo(size: 30)
-                    .frame(width: 44, height: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+            if back {
+                Button { dismiss() } label: {
+                    icon("arrow-left").resizable()
+                        .frame(width: 21, height: 21)
+                        .foregroundStyle(SchoolColor.ink)
+                        .frame(width: 44, height: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .keyboardShortcut("[", modifiers: .command)
+                .accessibilityLabel("Zurück")
+                .accessibilityIdentifier("back")
+            } else {
+                Button {
+                    model.open(HashRoute("heute"))
+                } label: {
+                    SchoolLogo(size: 30)
+                        .frame(width: 44, height: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .accessibilityLabel("Schule, zur Startseite")
             }
-            .buttonStyle(.plain)
-            .hoverEffect(.highlight)
-            .accessibilityLabel("Schule, zur Startseite")
             Spacer()
-            HeaderActions(current: nil)
+            if actions { HeaderActions(current: current) }
         }
         .padding(.leading, SchoolSpacing.pagePad)
         .padding(.trailing, 10)

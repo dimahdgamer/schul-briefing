@@ -5,9 +5,9 @@ struct HeuteScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.schoolScroll) private var scroll
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var pager = DayPager()
     @State private var addCourse = false
     @State private var selectedLesson: LessonDto?
-    @State private var forward = true
     @State private var lastDay: String?
     let route: HashRoute
 
@@ -22,16 +22,11 @@ struct HeuteScreen: View {
             } else if let data = model.overview, route["date"] == nil || route["date"] == data.day.date || !validDate {
                 page(data)
                     .id(data.day.date)
-                    .transition(reduced ? .opacity : .asymmetric(
-                        insertion: .offset(x: forward ? 36 : -36, y: 0).combined(with: .opacity),
-                        removal: .opacity
-                    ))
             } else {
                 SkeletonPage(rows: 5)
             }
         }
-        .animation(reduced ? SchoolMotion.color : SchoolMotion.tabIndicator, value: model.overview?.day.date)
-        .modifier(TimetableSwipe(step: step))
+        .modifier(PagerSwipe(pager: pager, canStep: { target($0) != nil }, step: step))
         .sheet(isPresented: $addCourse) {
             EditCourse(course: nil) { await model.dataChanged() }
         }
@@ -47,12 +42,20 @@ struct HeuteScreen: View {
         return value.count == 10 && parseDate(value) != nil
     }
 
+    private func target(_ delta: Int) -> String? {
+        guard active, let data = model.overview else { return nil }
+        let date = delta < 0 ? data.prevSchoolDay : data.followingSchoolDay
+        return parseDate(date) == nil ? nil : date
+    }
+
     private func step(_ delta: Int) {
-        guard active, let data = model.overview else { return }
-        let target = delta < 0 ? data.prevSchoolDay : data.followingSchoolDay
-        guard parseDate(target) != nil else { return }
-        forward = delta > 0
-        model.open(HashRoute("heute", ["date": target]))
+        guard let date = target(delta) else { return }
+        model.open(HashRoute("heute", ["date": date]))
+    }
+
+    private func turn(_ delta: Int) {
+        guard target(delta) != nil else { return }
+        pager.turn(delta, animated: !reduced, step: step)
     }
 
     private func page(_ data: OverviewDto) -> some View {
@@ -63,7 +66,7 @@ struct HeuteScreen: View {
             DayControls(tab: .heute, eyebrow: label, demo: data.status.demo,
                         reset: day.date != today ? "Zu heute" : nil,
                         previous: stepLabel("Vorheriger Schultag", data.prevSchoolDay),
-                        next: stepLabel("Nächster Schultag", data.followingSchoolDay), onStep: step)
+                        next: stepLabel("Nächster Schultag", data.followingSchoolDay), onStep: turn)
                 .id("today-start")
             header(day)
             notices(data)
@@ -93,7 +96,7 @@ struct HeuteScreen: View {
                 guard !Task.isCancelled else { return }
                 scroll?.scrollTo("today-start", anchor: .top)
             }
-            await prefetchNeighbours(data)
+            await model.prefetchDays([data.followingSchoolDay, data.prevSchoolDay])
         }
         .task(id: "\(active)-\(day.end ?? "")-\(data.today)-\(route.hash)") {
             guard active, !validDate else { return }
@@ -146,7 +149,7 @@ struct HeuteScreen: View {
                 .foregroundStyle(SchoolColor.yellow)
                 .background(SchoolColor.yellowBg, in: RoundedRectangle(cornerRadius: SchoolRadius.small))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pagerRow)
             .hoverEffect()
             .padding(.bottom, 12)
         }
@@ -178,16 +181,6 @@ struct HeuteScreen: View {
             .background(alignment: .topTrailing) {
                 Circle().fill(SchoolColor.yellowBg).frame(width: 160, height: 160).offset(x: 40, y: -40)
             }
-        }
-    }
-
-    private func prefetchNeighbours(_ data: OverviewDto) async {
-        do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
-        for neighbour in [data.prevSchoolDay, data.followingSchoolDay] where parseDate(neighbour) != nil {
-            guard !Task.isCancelled, !model.offline else { return }
-            let path = "/overview?date=" + neighbour
-            if let stored = await model.api.cachedAt(path), Date().timeIntervalSince(stored) < 60 { continue }
-            let _: OverviewDto? = try? await model.api.get(path)
         }
     }
 

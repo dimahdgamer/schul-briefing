@@ -21,6 +21,9 @@ struct SchuleApp: App {
                 }
                 .task {
                     if model.phase == .booting { await model.start() }
+                    #if DEBUG
+                    await DemoStart.run(model)
+                    #endif
                 }
         }
         .onChange(of: phase) { _, value in

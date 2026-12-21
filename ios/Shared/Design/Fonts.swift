@@ -14,16 +14,34 @@ enum SchoolFont {
     // OpenType axis 'wght' uses the numeric tag as its key.
     private static let weightAxis = NSNumber(value: 0x77676874)
 
+    private struct Key: Hashable {
+        let family: Family
+        let points: CGFloat
+        let weight: Int
+    }
+
+    // A variable font is slow to make. Each view asks for its font again at each update.
+    private static var ready: [Key: Font] = [:]
+
     private static func face(
         _ family: Family, _ size: CGFloat, _ weight: Int, _ style: UIFont.TextStyle
     ) -> Font {
         let points = UIFontMetrics(forTextStyle: style).scaledValue(for: size)
+        let variable = family == .geist || family == .geistMono
+        let adjusted = variable && UIAccessibility.isBoldTextEnabled ? min(weight + 100, 900) : weight
+        let key = Key(family: family, points: points, weight: adjusted)
+        if let font = ready[key] { return font }
+        let font = make(family, points, adjusted)
+        ready[key] = font
+        return font
+    }
+
+    private static func make(_ family: Family, _ points: CGFloat, _ weight: Int) -> Font {
         guard let base = UIFont(name: family.rawValue, size: points) else {
             return Font(UIFont.systemFont(ofSize: points) as CTFont)
         }
         guard family == .geist || family == .geistMono else { return Font(base as CTFont) }
-        let adjusted = UIAccessibility.isBoldTextEnabled ? min(weight + 100, 900) : weight
-        let variations = [weightAxis: NSNumber(value: adjusted)]
+        let variations = [weightAxis: NSNumber(value: weight)]
         let axis = UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String)
         let descriptor = base.fontDescriptor.addingAttributes([axis: variations])
         return Font(UIFont(descriptor: descriptor, size: points) as CTFont)
