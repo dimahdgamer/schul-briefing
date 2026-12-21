@@ -34,7 +34,7 @@ final class AufgabenLogicTests: XCTestCase {
 
     func testHomeworkLabels() {
         XCTAssertEqual(homeworkLabel("2026-12-09", today), "Übermorgen · Mi 09.12.")
-        XCTAssertEqual(homeworkLabel("2026-12-14", today), "Mo 14.12. · Mo 14.12.")
+        XCTAssertEqual(homeworkLabel("2026-12-14", today), "Mo 14.12.")
     }
 
     func testHomeworkTexts() {
