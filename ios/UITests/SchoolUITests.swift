@@ -29,8 +29,15 @@ final class SchoolUITests: XCTestCase {
         try? image.pngRepresentation.write(to: file)
     }
 
+    // The app also has invisible buttons for the keyboard shortcuts. Tap only a visible button.
     private func open(_ title: String) {
-        app.buttons[title].firstMatch.tap()
+        let tab = app.tabBars.buttons[title].firstMatch
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+        guard let button = tab.exists ? tab : all.first(where: { $0.frame.minX.isFinite && $0.isHittable }) else {
+            XCTFail("No visible button: \(title)")
+            return
+        }
+        button.tap()
         sleep(3)
     }
 

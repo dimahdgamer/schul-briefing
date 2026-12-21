@@ -102,6 +102,10 @@ jobs:
   oberflaeche:
     runs-on: macos-26-intel
     timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        geraet: [iphone, ipad]
     defaults:
       run:
         working-directory: ios
@@ -114,14 +118,14 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      - name: App im iPhone- und iPad-Simulator bedienen
-        run: bash scripts/ui-tests.sh
+      - name: App im Simulator bedienen
+        run: bash scripts/ui-tests.sh ${{ matrix.geraet }}
 
       - name: Bilder und Protokolle hochladen
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ios-screenshots
+          name: ios-screenshots-${{ matrix.geraet }}
           path: |
             ios/build/screenshots
             ios/build/ui.log

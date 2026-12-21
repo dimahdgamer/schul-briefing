@@ -1,5 +1,6 @@
 #!/bin/bash
-# Start the demo server, then run the UI tests on an iPhone and an iPad simulator.
+# Start the demo server, then run the UI tests on a simulator.
+# The argument is "iphone" or "ipad". Without an argument, the script uses both.
 # The screenshots are in build/screenshots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,14 +30,35 @@ pick() {
 phone=$(pick "iPhone 17 Pro ("); [[ -n "$phone" ]] || phone=$(pick iPhone)
 pad=$(pick "iPad Air 11"); [[ -n "$pad" ]] || pad=$(pick iPad)
 echo "iPhone $phone, iPad $pad"
+case "${1:-both}" in
+    iphone) devices=$phone ;;
+    ipad) devices=$pad ;;
+    *) devices="$phone $pad" ;;
+esac
+[[ -n "${devices// /}" ]] || { echo "error: no iOS 26 simulator found"; exit 1; }
+
+run_tests() {
+    TEST_RUNNER_SHOTS="$root/build/screenshots" xcodebuild -project Schule.xcodeproj -scheme SchuleUI \
+        -configuration Debug -destination "platform=iOS Simulator,id=$1" \
+        -derivedDataPath build/ui -parallel-testing-enabled NO test > build/ui-run.log 2>&1
+    local code=$?
+    cat build/ui-run.log >> build/ui.log
+    grep -E 'error:|Test Case|encountered an error|\*\* ' build/ui-run.log
+    return $code
+}
+
 result=0
-for device in $phone $pad; do
+for device in $devices; do
     xcrun simctl boot "$device" 2>/dev/null || true
     xcrun simctl bootstatus "$device" -b >/dev/null
-    TEST_RUNNER_SHOTS="$root/build/screenshots" xcodebuild -project Schule.xcodeproj -scheme SchuleUI \
-        -configuration Debug -destination "platform=iOS Simulator,id=$device" \
-        -derivedDataPath build/ui -parallel-testing-enabled NO test 2>&1 | tee -a build/ui.log \
-        | grep -E 'error:|Test Case|\*\* ' || result=1
+    if ! run_tests "$device"; then
+        # A slow simulator sometimes does not start the test runner. Then try one more time.
+        if grep -q 'failed to initialize for UI testing' build/ui-run.log; then
+            run_tests "$device" || result=1
+        else
+            result=1
+        fi
+    fi
     xcrun simctl shutdown "$device" || true
 done
 exit $result
