@@ -7,7 +7,7 @@ name: Test & Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['android/**']
+    paths-ignore: ['android/**', 'ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 concurrency:

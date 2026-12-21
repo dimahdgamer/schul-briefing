@@ -1,0 +1,213 @@
+{
+ "today": "2026-12-21",
+ "totals": {
+  "eva_hours": 0,
+  "planned_hours": 38,
+  "eva_percent": 0.0,
+  "tracked_from": "2026-12-14",
+  "eva_days": 0,
+  "school_days": 6,
+  "weeks": 2,
+  "avg_per_week": 0.0,
+  "avg_per_school_day": 0.0,
+  "avg_per_eva_day": 0.0
+ },
+ "upcoming_eva": 0,
+ "by_subject": [],
+ "by_weekday": [
+  {
+   "label": "Mo",
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 12,
+   "percent": 0.0
+  },
+  {
+   "label": "Di",
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 7,
+   "percent": 0.0
+  },
+  {
+   "label": "Mi",
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 7,
+   "percent": 0.0
+  },
+  {
+   "label": "Do",
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 6,
+   "percent": 0.0
+  },
+  {
+   "label": "Fr",
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 6,
+   "percent": 0.0
+  }
+ ],
+ "by_month": [
+  {
+   "month": "2026-12",
+   "percent": 0.0,
+   "eva": 0,
+   "eva_tracked": 0,
+   "total": 38
+  }
+ ],
+ "since": "2026-12-14",
+ "estimated_until": null,
+ "from": "2026-08-01",
+ "until": "2027-02-12",
+ "period": "2026-1",
+ "periods": [
+  {
+   "id": "2026-1",
+   "label": "1. Hj",
+   "stats": {
+    "today": "2026-12-21",
+    "totals": {
+     "eva_hours": 0,
+     "planned_hours": 38,
+     "eva_percent": 0.0,
+     "tracked_from": "2026-12-14",
+     "eva_days": 0,
+     "school_days": 6,
+     "weeks": 2,
+     "avg_per_week": 0.0,
+     "avg_per_school_day": 0.0,
+     "avg_per_eva_day": 0.0
+    },
+    "upcoming_eva": 0,
+    "by_subject": [],
+    "by_weekday": [
+     {
+      "label": "Mo",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 12,
+      "percent": 0.0
+     },
+     {
+      "label": "Di",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 7,
+      "percent": 0.0
+     },
+     {
+      "label": "Mi",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 7,
+      "percent": 0.0
+     },
+     {
+      "label": "Do",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 6,
+      "percent": 0.0
+     },
+     {
+      "label": "Fr",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 6,
+      "percent": 0.0
+     }
+    ],
+    "by_month": [
+     {
+      "month": "2026-12",
+      "percent": 0.0,
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 38
+     }
+    ],
+    "since": "2026-12-14",
+    "estimated_until": null,
+    "from": "2026-08-01",
+    "until": "2027-02-12",
+    "period": "2026-1"
+   }
+  },
+  {
+   "id": "all",
+   "label": "Alle",
+   "stats": {
+    "today": "2026-12-21",
+    "totals": {
+     "eva_hours": 0,
+     "planned_hours": 38,
+     "eva_percent": 0.0,
+     "tracked_from": "2026-12-14",
+     "eva_days": 0,
+     "school_days": 6,
+     "weeks": 2,
+     "avg_per_week": 0.0,
+     "avg_per_school_day": 0.0,
+     "avg_per_eva_day": 0.0
+    },
+    "upcoming_eva": 0,
+    "by_subject": [],
+    "by_weekday": [
+     {
+      "label": "Mo",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 12,
+      "percent": 0.0
+     },
+     {
+      "label": "Di",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 7,
+      "percent": 0.0
+     },
+     {
+      "label": "Mi",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 7,
+      "percent": 0.0
+     },
+     {
+      "label": "Do",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 6,
+      "percent": 0.0
+     },
+     {
+      "label": "Fr",
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 6,
+      "percent": 0.0
+     }
+    ],
+    "by_month": [
+     {
+      "month": "2026-12",
+      "percent": 0.0,
+      "eva": 0,
+      "eva_tracked": 0,
+      "total": 38
+     }
+    ],
+    "since": "2026-12-14",
+    "estimated_until": null,
+    "from": null,
+    "until": null
+   }
+  }
+ ]
+}

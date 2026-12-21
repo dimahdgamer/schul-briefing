@@ -1,0 +1,104 @@
+{
+ "today": "2026-12-21",
+ "items": [
+  {
+   "id": "hw-a8269a5d36e3",
+   "subject": "Deutsch",
+   "text": "Lesen bis S. 120",
+   "assigned": "2026-12-14",
+   "due": "2026-12-15",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Hoffmann",
+   "done": false
+  },
+  {
+   "id": "hw-2ed53bef19d2",
+   "subject": "Englisch",
+   "text": "Write a short e-mail to a friend (120 words)",
+   "assigned": "2026-12-14",
+   "due": "2026-12-15",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Yilmaz",
+   "done": false
+  },
+  {
+   "id": "hw-adbcc535a329",
+   "subject": "Englisch",
+   "text": "Vocabulary Unit 3 lernen",
+   "assigned": "2026-12-15",
+   "due": "2026-12-17",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Yilmaz",
+   "done": false
+  },
+  {
+   "id": "hw-e68ccafce14f",
+   "subject": "Französisch",
+   "text": "Vokabeln Leçon 4",
+   "assigned": "2026-12-16",
+   "due": "2026-12-17",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Dubois",
+   "done": false
+  },
+  {
+   "id": "hw-4a94a629ec22",
+   "subject": "Erdkunde",
+   "text": "Klimadiagramm Kairo auswerten",
+   "assigned": "2026-12-16",
+   "due": "2026-12-18",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Brandt",
+   "done": false
+  },
+  {
+   "id": "hw-fbacd0adc777",
+   "subject": "Mathematik",
+   "text": "Arbeitsblatt Lineare Funktionen fertig machen",
+   "assigned": "2026-12-17",
+   "due": "2026-12-18",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Kowalski",
+   "done": false
+  },
+  {
+   "id": "hw-9fcebb977fd2",
+   "subject": "Deutsch",
+   "text": "Gedicht analysieren (Strophe 1–3)",
+   "assigned": "2026-12-17",
+   "due": "2026-12-21",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Hoffmann",
+   "done": false
+  },
+  {
+   "id": "hw-f5294b6f16c2",
+   "subject": "Mathematik",
+   "text": "Übungsaufgaben zur Klassenarbeit, S. 92",
+   "assigned": "2026-12-18",
+   "due": "2026-12-21",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Kowalski",
+   "done": false
+  },
+  {
+   "id": "hw-0a420fa80745",
+   "subject": "Informatik",
+   "text": "Python-Programm zur Notenberechnung erweitern",
+   "assigned": "2026-12-18",
+   "due": "2026-12-22",
+   "due_estimated": false,
+   "eva": false,
+   "teacher": "Krüger",
+   "done": false
+  }
+ ]
+}

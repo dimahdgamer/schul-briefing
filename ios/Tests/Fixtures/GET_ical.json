@@ -1,0 +1,6 @@
+{
+ "url": "http://localhost:8000/cal/9_0jEpHUcCcNlluOv31_x7OCR9HBY7QQ.ics",
+ "webcal": "webcal://localhost:8000/cal/9_0jEpHUcCcNlluOv31_x7OCR9HBY7QQ.ics",
+ "events_url": "http://localhost:8000/cal/9_0jEpHUcCcNlluOv31_x7OCR9HBY7QQ.ics?termine=1",
+ "events_webcal": "webcal://localhost:8000/cal/9_0jEpHUcCcNlluOv31_x7OCR9HBY7QQ.ics?termine=1"
+}

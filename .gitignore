@@ -17,3 +17,6 @@ android/.idea/
 *.iml
 # Übergabe-Paket für die iOS-App (lokal erzeugt)
 ios-paket/
+# iOS-App (ios/): von XcodeGen erzeugt und Build-Ausgaben
+ios/Schule.xcodeproj/
+ios/build/

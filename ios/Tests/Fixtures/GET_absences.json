@@ -1,0 +1,113 @@
+{
+ "today": "2026-12-21",
+ "available": true,
+ "reason": null,
+ "error": null,
+ "fetched_at": "2026-12-21T17:12:43+00:00",
+ "items": [
+  {
+   "id": "ab-1128b92cd1d0",
+   "date": "2026-12-18",
+   "start": "07:55",
+   "end": "09:25",
+   "span": "07:55–09:25 Uhr",
+   "info": [
+    "Grund unbekannt"
+   ],
+   "marks": [
+    "Unentschuldigt"
+   ],
+   "unexcused": true,
+   "late": false
+  },
+  {
+   "id": "ab-6f9be40efb7c",
+   "date": "2026-12-09",
+   "start": "",
+   "end": "",
+   "span": "ganztägig",
+   "info": [
+    "Krankgemeldet"
+   ],
+   "marks": [
+    "Attest"
+   ],
+   "unexcused": false,
+   "late": false
+  },
+  {
+   "id": "ab-d85dfd46069e",
+   "date": "2026-12-01",
+   "start": "09:45",
+   "end": "",
+   "span": "ab 09:45 Uhr",
+   "info": [
+    "Arzttermin"
+   ],
+   "marks": [
+    "Entschuldigt"
+   ],
+   "unexcused": false,
+   "late": false
+  },
+  {
+   "id": "ab-92069ce9823b",
+   "date": "2026-11-20",
+   "start": "",
+   "end": "",
+   "span": "ganztägig",
+   "info": [
+    "Beurlaubt: Familienfeier"
+   ],
+   "marks": [
+    "Genehmigt"
+   ],
+   "unexcused": false,
+   "late": false
+  },
+  {
+   "id": "ab-f369a2999146",
+   "date": "2026-11-18",
+   "start": "10:30",
+   "end": "11:15",
+   "span": "10:30–11:15 Uhr",
+   "info": [
+    "Krankgemeldet"
+   ],
+   "marks": [
+    "Unentschuldigt"
+   ],
+   "unexcused": true,
+   "late": false
+  }
+ ],
+ "by_subject": [
+  {
+   "subject": "Mathematik",
+   "absent": 4,
+   "unexcused": 2,
+   "total": 80
+  },
+  {
+   "subject": "Deutsch",
+   "absent": 3,
+   "unexcused": 0,
+   "total": 70
+  },
+  {
+   "subject": "Geschichte",
+   "absent": 1,
+   "unexcused": 0,
+   "total": 50
+  }
+ ],
+ "totals": {
+  "absent": 8,
+  "unexcused": 2,
+  "total": 200
+ },
+ "unexcused_entries": 2,
+ "late_entries": 0,
+ "has_list": true,
+ "has_statistics": true
+}

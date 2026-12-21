@@ -1,0 +1,19 @@
+{
+ "today": "2026-12-21",
+ "now": "2026-12-21T18:13+01:00",
+ "status": {
+  "available": true,
+  "connected": false,
+  "needs_login": false,
+  "site": "",
+  "user": "",
+  "username": "",
+  "last_success": null,
+  "last_error": null,
+  "mirror_bytes": 0,
+  "mirror_cap": 1073741824,
+  "max_selected": 10
+ },
+ "deadlines": [],
+ "courses": []
+}

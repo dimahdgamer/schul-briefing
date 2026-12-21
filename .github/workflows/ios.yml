@@ -1,0 +1,90 @@
+# Bei jedem Push, der ios/ ändert: die iOS-App auf einem Mac von GitHub bauen
+# und die Tests im Simulator laufen lassen. Es entsteht keine installierbare IPA,
+# dafür fehlt die Signatur. Die IPA baut ios/scripts/build-ipa.sh auf dem eigenen Mac.
+# Die Fehlermeldungen stehen in der Zusammenfassung des Laufs und als Datei
+# "ios-fehler" unter Artifacts, zum Weitergeben an ChatGPT.
+
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Xcode 26 wählen
+        run: |
+          ls -d /Applications/Xcode_26*.app
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Projekt erzeugen
+        run: xcodegen generate
+
+      - name: Debug bauen und Tests im Simulator
+        id: test
+        run: bash scripts/test-simulator.sh
+
+      - name: Release für iPhone bauen (ohne Signatur)
+        id: release
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          xcodebuild -project Schule.xcodeproj -scheme Schule -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/release.log
+
+      - name: Fehler sammeln
+        if: always()
+        run: |
+          mkdir -p build
+          touch build/simulator.log build/release.log
+          {
+            echo "Xcode: $(xcodebuild -version | head -1)"
+            echo
+            echo "== Debug und Tests =="
+            grep -E ': (error|fatal error):|error: -|Test Case .* failed|\*\* (BUILD|TEST) FAILED' build/simulator.log | sort -u || true
+            echo
+            echo "== Release =="
+            grep -E ': (error|fatal error):|\*\* BUILD FAILED' build/release.log | sort -u || true
+          } > build/fehler.txt
+          {
+            echo '### iOS-Build'
+            echo
+            echo "Tests: ${{ steps.test.outcome }} · Release: ${{ steps.release.outcome }}"
+            echo
+            echo '```'
+            head -c 60000 build/fehler.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fehler und Protokolle hochladen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-fehler
+          path: |
+            ios/build/fehler.txt
+            ios/build/simulator.log
+            ios/build/release.log
+          if-no-files-found: ignore

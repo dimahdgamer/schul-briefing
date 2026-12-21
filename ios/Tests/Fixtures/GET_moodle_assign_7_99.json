@@ -1,0 +1,65 @@
+{
+ "course": {
+  "id": 7,
+  "name": "Mathematik Q1",
+  "short": "M-Q1",
+  "favourite": false,
+  "hidden": false,
+  "selected": true
+ },
+ "cmid": 99,
+ "name": "Abgabe Referat",
+ "text": "Bitte hier lesen.",
+ "links": [
+  {
+   "label": "hier",
+   "url": "https://example.org/info"
+  }
+ ],
+ "files": [
+  {
+   "id": "3c1e94c006a761460d8346e6",
+   "name": "Auftrag.pdf",
+   "folder": "",
+   "size": 4,
+   "mtime": "1970-01-01T01:00+01:00",
+   "mime": "application/pdf",
+   "stored": false,
+   "skip": "Die Datei gibt es in Moodle nicht mehr."
+  }
+ ],
+ "url": "https://moodle.example.org/mod/assign/view.php?id=99",
+ "assign": {
+  "id": 77,
+  "due": "2030-03-17T18:46+01:00",
+  "cutoff": null,
+  "opens": null,
+  "file_enabled": true,
+  "max_files": 2,
+  "max_bytes": 0,
+  "types": ".pdf",
+  "text_enabled": false,
+  "text_limit": 0,
+  "drafts": false,
+  "statement": "",
+  "nosubmissions": false
+ },
+ "status": "draft",
+ "modified": "2027-01-15T09:00+01:00",
+ "submitted_files": [
+  {
+   "id": "480d170bcf28b05e3f528014",
+   "name": "alt.pdf",
+   "size": 4,
+   "mime": "application/octet-stream"
+  }
+ ],
+ "submitted_text": "",
+ "can_edit": true,
+ "can_submit": false,
+ "locked": false,
+ "grading": "notgraded",
+ "grade": "",
+ "feedback": "",
+ "extension": null
+}

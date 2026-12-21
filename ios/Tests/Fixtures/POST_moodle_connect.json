@@ -1,0 +1,55 @@
+{
+ "today": "2026-12-21",
+ "now": "2026-12-21T18:13+01:00",
+ "status": {
+  "available": true,
+  "connected": true,
+  "needs_login": false,
+  "site": "Testschule",
+  "user": "Max Muster",
+  "username": "max",
+  "last_success": "2026-12-21T17:13:44+00:00",
+  "last_error": null,
+  "mirror_bytes": 0,
+  "mirror_cap": 1073741824,
+  "max_selected": 10
+ },
+ "deadlines": [
+  {
+   "id": "501",
+   "name": "Abgabe Referat",
+   "course_id": 7,
+   "course": "Mathematik Q1",
+   "module": "assign",
+   "due": "2026-12-21T23:13+01:00",
+   "date": "2026-12-21",
+   "time": "23:13",
+   "overdue": false,
+   "action": "Abgabe hinzufügen",
+   "url": "https://moodle.example.org/mod/assign/view.php?id=99",
+   "cmid": 99
+  }
+ ],
+ "courses": [
+  {
+   "id": 8,
+   "name": "Englisch Q1",
+   "short": "E-Q1",
+   "favourite": true,
+   "hidden": false,
+   "selected": false,
+   "checked_at": null,
+   "files": 0
+  },
+  {
+   "id": 7,
+   "name": "Mathematik Q1",
+   "short": "M-Q1",
+   "favourite": false,
+   "hidden": false,
+   "selected": false,
+   "checked_at": null,
+   "files": 0
+  }
+ ]
+}

@@ -1,0 +1,161 @@
+{
+ "course": {
+  "id": 7,
+  "name": "Mathematik Q1",
+  "short": "M-Q1",
+  "favourite": false,
+  "hidden": false,
+  "selected": false
+ },
+ "sections": [
+  {
+   "name": "Allgemeines",
+   "summary": "Willkommen",
+   "links": [],
+   "modules": [
+    {
+     "id": 99,
+     "name": "Abgabe Referat",
+     "type": "assign",
+     "url": "https://moodle.example.org/mod/assign/view.php?id=99",
+     "text": "Bitte hier lesen.",
+     "links": [
+      {
+       "label": "hier",
+       "url": "https://example.org/info"
+      }
+     ],
+     "link": "",
+     "files": [
+      {
+       "id": "3c1e94c006a761460d8346e6",
+       "name": "Auftrag.pdf",
+       "folder": "",
+       "size": 4,
+       "mtime": "1970-01-01T01:00+01:00",
+       "mime": "application/pdf"
+      }
+     ],
+     "assign": {
+      "id": 77,
+      "due": "2030-03-17T18:46+01:00",
+      "cutoff": null,
+      "opens": null,
+      "file_enabled": true,
+      "max_files": 2,
+      "max_bytes": 0,
+      "types": ".pdf",
+      "text_enabled": false,
+      "text_limit": 0,
+      "drafts": false,
+      "statement": "",
+      "nosubmissions": false
+     }
+    },
+    {
+     "id": 100,
+     "name": "Material",
+     "type": "resource",
+     "url": "https://moodle.example.org/mod/resource/view.php?id=100",
+     "text": "",
+     "links": [],
+     "link": "",
+     "files": [
+      {
+       "id": "e7a9c5af3d5e7b0204955c3a",
+       "name": "blatt.pdf",
+       "folder": "",
+       "size": 18,
+       "mtime": "2023-11-14T23:13+01:00",
+       "mime": "application/pdf"
+      },
+      {
+       "id": "6a9a5201ca2521d72baf25a5",
+       "name": "seite.html",
+       "folder": "",
+       "size": 25,
+       "mtime": "2023-11-14T23:13+01:00",
+       "mime": "text/html"
+      },
+      {
+       "id": "480d170bcf28b05e3f528014",
+       "name": "alt.pdf",
+       "folder": "",
+       "size": 18,
+       "mtime": "2023-11-14T23:13+01:00",
+       "mime": "application/pdf"
+      }
+     ]
+    },
+    {
+     "id": 101,
+     "name": "Link",
+     "type": "url",
+     "url": "",
+     "text": "",
+     "links": [],
+     "link": "",
+     "files": []
+    },
+    {
+     "id": 103,
+     "name": "Hinweis",
+     "type": "label",
+     "url": "",
+     "text": "Bitte lesen",
+     "links": [],
+     "link": "",
+     "files": []
+    },
+    {
+     "id": 120,
+     "name": "Lesetext",
+     "type": "page",
+     "url": "",
+     "text": "Lies das.\n• Quelle",
+     "links": [
+      {
+       "label": "Quelle",
+       "url": "https://example.org/x"
+      }
+     ],
+     "link": "",
+     "files": [
+      {
+       "id": "b12b6b6be83ff409137b190c",
+       "name": "bild.png",
+       "folder": "",
+       "size": 0,
+       "mtime": null,
+       "mime": "image/png"
+      }
+     ]
+    },
+    {
+     "id": 121,
+     "name": "Teil 2",
+     "type": "subsection",
+     "url": "",
+     "text": "",
+     "links": [],
+     "link": "",
+     "files": [],
+     "modules": [
+      {
+       "id": 122,
+       "name": "Blatt 2",
+       "type": "url",
+       "url": "",
+       "text": "",
+       "links": [],
+       "link": "https://example.org/b2",
+       "files": []
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "checked_at": "2026-12-21T17:13:44+00:00",
+ "fetched_at": "2026-12-21T17:13:44+00:00"
+}

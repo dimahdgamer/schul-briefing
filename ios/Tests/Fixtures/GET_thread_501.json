@@ -1,0 +1,49 @@
+{
+ "thread": {
+  "subscription_id": "501",
+  "subject": "Material für Kunst",
+  "sender": "Vogt, Kunst",
+  "recipients": "9b",
+  "url": "https://login.schulmanager-online.de/#/modules/messenger/messages/9001",
+  "unread": 1,
+  "can_answer": true
+ },
+ "items": [
+  {
+   "id": "90012",
+   "text": "Alles klar, ich bin dabei. Danke!",
+   "at": "2026-12-20T07:12:00",
+   "sender": "Demo Schüler",
+   "mine": true,
+   "attachments": []
+  },
+  {
+   "id": "90013",
+   "text": "Bitte bis Mittwoch Wasserfarben mitbringen.",
+   "at": "2026-12-21T07:12:00",
+   "sender": "Vogt",
+   "mine": false,
+   "attachments": [
+    {
+     "id": "90021",
+     "name": "Treffpunkt.png",
+     "type": "image/png",
+     "size": 36028
+    },
+    {
+     "id": "90022",
+     "name": "Ablaufplan.pdf",
+     "type": "application/pdf",
+     "size": 192
+    },
+    {
+     "id": "90023",
+     "name": "Material.zip",
+     "type": "application/zip",
+     "size": 2048
+    }
+   ]
+  }
+ ],
+ "more": true
+}
