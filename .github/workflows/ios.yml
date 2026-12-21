@@ -21,7 +21,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Intel wie der eigene Mac mini. Die arm64-Macs von GitHub sind oft ausgelastet.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     defaults:
       run:
