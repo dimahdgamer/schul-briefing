@@ -16,6 +16,7 @@ import de.gayjetlag.schule.nav.DeepLinks
 import de.gayjetlag.schule.ui.theme.SchulTheme
 import de.gayjetlag.schule.ui.theme.ThemeMode
 import de.gayjetlag.schule.ui.theme.isDarkTheme
+import de.gayjetlag.schule.widget.WidgetRefresh
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,6 +43,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
+    }
+
+    /** The widgets show what the app loaded or changed. */
+    override fun onStop() {
+        super.onStop()
+        WidgetRefresh.poke(this)
     }
 
     private fun handle(intent: Intent?) {

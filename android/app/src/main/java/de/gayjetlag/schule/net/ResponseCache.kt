@@ -24,12 +24,14 @@ class ResponseCache(private val dir: File) {
     /** Time of the stored answer in epoch milliseconds, or null when there is none. */
     fun storedAt(path: String): Long? = file(path).takeIf { it.isFile }?.lastModified()
 
-    fun write(path: String, body: ByteArray) {
+    /** Stores an answer. at = its time in epoch milliseconds, null = now. */
+    fun write(path: String, body: ByteArray, at: Long? = null) {
         if (!cacheable(path)) return
         runCatching {
             val target = file(path)
             val tmp = File(dir, target.name + ".tmp")
             tmp.writeBytes(body)
+            if (at != null) tmp.setLastModified(at)
             tmp.renameTo(target)
         }
     }

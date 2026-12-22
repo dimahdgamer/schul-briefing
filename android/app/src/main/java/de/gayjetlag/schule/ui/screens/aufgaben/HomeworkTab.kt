@@ -36,6 +36,7 @@ import de.gayjetlag.schule.ui.components.ToastKind
 import de.gayjetlag.schule.ui.components.Tone
 import de.gayjetlag.schule.ui.components.toast
 import de.gayjetlag.schule.ui.theme.SchulTheme
+import de.gayjetlag.schule.widget.WidgetSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ internal fun HomeworkTab(data: HomeworkPage, hideDoneAtLoad: Boolean, nav: AppNa
         AppContainer.scope.launch {
             try {
                 AppContainer.api.post<JsonElement>("/homework/${Uri.encode(h.id)}", body("done" to checked))
+                WidgetSource.homeworkDone(h.id, checked)
                 if (removeLater) {
                     delay(450)
                     lingering.remove(h.id)

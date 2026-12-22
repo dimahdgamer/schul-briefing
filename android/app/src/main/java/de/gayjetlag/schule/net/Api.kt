@@ -4,6 +4,7 @@ import de.gayjetlag.schule.net.dto.EventsPage
 import de.gayjetlag.schule.net.dto.Me
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -124,10 +126,14 @@ class Api(
         }
     }
 
-    /** Replaces the stored GET answer for this path, for example after a change that the server confirmed. */
-    inline fun <reified T> storeCached(path: String, value: T) {
+    /**
+     * Replaces the stored GET answer for this path, for example after a change that the server confirmed.
+     * keepTime: the answer keeps its age, because only a part of it is new.
+     */
+    inline fun <reified T> storeCached(path: String, value: T, keepTime: Boolean = false) {
         if (value != null) memory.put(memoryKey(path, T::class.qualifiedName), value)
-        cache.write(path, json.encodeToString(value).toByteArray())
+        val at = if (keepTime) cachedAt(path) else null
+        cache.write(path, json.encodeToString(value).toByteArray(), at)
     }
 
     /** Time of the last stored GET answer for this path in epoch milliseconds, or null. */
@@ -160,7 +166,8 @@ class Api(
             try {
                 res to withContext(Dispatchers.IO) { res.body?.bytes() ?: ByteArray(0) }
             } finally {
-                res.close()
+                // close() can read the rest of the body: never on the main thread, also after a cancellation.
+                withContext(NonCancellable + Dispatchers.IO) { res.close() }
             }
         } catch (e: IOException) {
             null
@@ -287,7 +294,8 @@ fun toJson(value: Any?): JsonElement = when (value) {
 suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) {
-            cont.resume(response) { response.close() }
+            // Cancelled at the same moment: this handler runs on the main thread, where close() must not use the network.
+            cont.resume(response) { Dispatchers.IO.dispatch(EmptyCoroutineContext) { runCatching { response.close() } } }
         }
 
         override fun onFailure(call: Call, e: IOException) {

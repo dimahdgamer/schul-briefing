@@ -68,6 +68,149 @@
         </receiver>
 
         <receiver
+            android:name=".widget.TagesplanWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_tagesplan_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tagesplan" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HausaufgabenWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_hausaufgaben_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hausaufgaben" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.KlausurWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_klausur_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_klausur" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BusWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_bus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bus" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AenderungenWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_aenderungen_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_aenderungen" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MoodleWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_moodle_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_moodle" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.WocheWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_woche_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_woche" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BeginnSchlussWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_beginn_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_beginn" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FerienWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_ferien_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ferien" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PostWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_post_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_post" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SchulblickWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_schulblick_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_schulblick" />
+        </receiver>
+
+        <!-- "Settings" of the widgets Tagesplan and Hausaufgaben. The launcher opens it. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
             android:name=".widget.LessonAlarmReceiver"
             android:exported="false" />
 

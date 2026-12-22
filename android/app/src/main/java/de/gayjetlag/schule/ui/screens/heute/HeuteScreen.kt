@@ -43,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalContext
 import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.widget.WidgetRefresh
+import de.gayjetlag.schule.widget.WidgetSource
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.nav.HashRoute
 import de.gayjetlag.schule.net.body
@@ -250,6 +251,7 @@ private fun rememberHeuteLive(data: OverviewDto, gen: Int): HeuteLive {
             AppContainer.scope.launch {
                 try {
                     AppContainer.api.send("POST", "/homework/${Uri.encode(h.id)}", body("done" to checked))
+                    WidgetSource.homeworkDone(h.id, checked)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -445,7 +447,7 @@ private fun LazyListScope.heuteItems(
         item(key = "glance") { GlanceRow(glanceItems(day), Modifier) }
         item(key = "lessons") {
             Section(title = "Stunden") {
-                LessonsCard(day, live.clock)
+                LessonsCard(day, live.clock, nav)
                 if (!data.has_courses) {
                     LinkButton("+ Eigenen Unterricht eintragen", { editCourse(null, nav) }, Modifier.padding(top = 6.dp))
                 }
@@ -478,7 +480,8 @@ private fun LazyListScope.heuteItems(
 
 /** The lesson list with gap rows and the live "now" state. */
 @Composable
-private fun LessonsCard(day: DayDto, clock: LocalDateTime) {
+private fun LessonsCard(day: DayDto, clock: LocalDateTime, nav: AppNavigator) {
+    val context = LocalContext.current
     val deviceToday = clock.toLocalDate().toString()
     val minutes = clock.hour * 60 + clock.minute
     LessonList {
@@ -505,6 +508,9 @@ private fun LessonsCard(day: DayDto, clock: LocalDateTime) {
                                 else -> StateTag(l.state)
                             }
                         },
+                        // An own lesson opens the sheet that cancels it on this day.
+                        onClick = if (l.course_id.isEmpty()) null else ({ toggleCourse(l, context, nav) }),
+                        onClickLabel = cancelLabel(l),
                     )
                 }
             }

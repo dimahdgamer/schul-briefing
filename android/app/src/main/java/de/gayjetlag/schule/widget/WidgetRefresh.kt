@@ -6,7 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.datastore.preferences.core.Preferences
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -20,32 +23,35 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.data.Prefs
-import de.gayjetlag.schule.net.dto.OverviewDto
-import de.gayjetlag.schule.util.daysBetween
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps the widget and the "Laufende Stunde" notification up to date.
- * - Data: the last answer of GET /overview in the API cache (the same one the Heute screen uses).
- *   It is loaded again when it is older than 30 minutes, from yesterday, or when today's lessons are over.
+ * Keeps the widgets and the "Laufende Stunde" notification up to date.
+ * - Data: the last answers in the API cache (the same ones the screens use). WidgetSource loads them again
+ *   when they are older than 30 minutes, from yesterday, or when today's lessons are over.
+ *   Only the answers that the placed widgets need are loaded.
  * - Time: an alarm at the next lesson start or end (nextBoundary), plus a periodic update every hour.
+ *   With a bus widget, also an alarm every 15 minutes while the server watches the bus.
  * - When there is no widget and the notification is off, all alarms and periodic work stop.
  */
 object WidgetRefresh {
-    const val PATH = "/overview"
-    private const val MAX_AGE_MS = 30 * 60_000L
+    private val WIDGETS: List<SchoolWidget> = listOf(
+        SchuleWidget(), WideWidget(), TagesplanWidget(), HausaufgabenWidget(), KlausurWidget(), BusWidget(),
+        AenderungenWidget(), MoodleWidget(), WocheWidget(), BeginnSchlussWidget(), FerienWidget(), PostWidget(),
+        SchulblickWidget(),
+    )
+
     private const val FETCH_TIMEOUT_MS = 8_000L
     private const val PERIODIC = "widget-periodic"
     private const val ONCE = "widget-once"
@@ -54,16 +60,13 @@ object WidgetRefresh {
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private fun minutesOf(time: LocalDateTime) = time.hour * 60 + time.minute
-
-    /** What the widget shows now, from the cache only. */
-    fun view(now: LocalDateTime = LocalDateTime.now()): NowNext =
-        nowNext(AppContainer.api.cached<OverviewDto>(PATH)?.day, now.toLocalDate().toString(), minutesOf(now))
-
-    /** Updates at once in the app process, for example after the Heute screen loaded new data. */
-    fun poke(context: Context) {
+    /**
+     * Updates at once in the app process, for example after the Heute screen loaded new data.
+     * fetch: load the data again, also when they are not old.
+     */
+    fun poke(context: Context, fetch: Boolean = false) {
         val app = context.applicationContext
-        scope.launch { runCatching { run(app, fetch = false) } }
+        scope.launch { runCatching { run(app, fetch) } }
     }
 
     /** Updates through WorkManager (from receivers and the push service, which may not run long). */
@@ -71,66 +74,57 @@ object WidgetRefresh {
         val work = OneTimeWorkRequestBuilder<WidgetWorker>()
             .setInputData(workDataOf(KEY_FETCH to fetch))
             .build()
-        // A request that loads data replaces a waiting one that does not.
-        val policy = if (fetch) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        // A request that loads data replaces a waiting one that does not. The others wait for a running one:
+        // it possibly does not know a widget that was added a moment ago.
+        val policy = if (fetch) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(ONCE, policy, work)
     }
 
     suspend fun run(context: Context, fetch: Boolean) = lock.withLock {
         val app = context.applicationContext
         val manager = GlanceAppWidgetManager(app)
-        val hasWidget = manager.getGlanceIds(SchuleWidget::class.java).isNotEmpty() ||
-            manager.getGlanceIds(WideWidget::class.java).isNotEmpty()
+        val placed = WIDGETS.flatMap { widget -> manager.getGlanceIds(widget.javaClass).map { widget to it } }
         val liveOn = AppContainer.prefs.bool(Prefs.LIVE_LESSON).first()
-        if (!hasWidget && !liveOn) {
+        if (placed.isEmpty() && !liveOn) {
             stop(app)
             LiveLesson.cancel(app)
             return@withLock
         }
 
-        val api = AppContainer.api
-        val cached = api.cached<OverviewDto>(PATH)
         // Without data there is no session either (the cache is cleared on logout): do not ask the server.
-        if (cached != null) {
-            val now = LocalDateTime.now()
-            val today = now.toLocalDate().toString()
-            val age = System.currentTimeMillis() - (api.cachedAt(PATH) ?: 0L)
-            val old = age > MAX_AGE_MS ||
-                daysBetween(today, cached.day.date.ifEmpty { today }) < 0 ||
-                (dayIsOver(cached.day, today, minutesOf(now)) && age > 60_000L)
-            if (fetch || old) load()
+        if (WidgetView().overview != null) {
+            val source = WidgetSource(LocalDateTime.now(), force = fetch)
+            withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+                coroutineScope {
+                    launch { source.overview() }
+                    placed.forEach { (widget, id) ->
+                        launch { widget.load(source, widget.getAppWidgetState<Preferences>(app, id)) }
+                    }
+                }
+            }
         }
 
         val now = LocalDateTime.now()
-        val day = api.cached<OverviewDto>(PATH)?.day
-        val today = now.toLocalDate().toString()
-        updateWidgets(app)
-        LiveLesson.update(app, nowNext(day, today, minutesOf(now)), liveOn, now)
-        schedule(app, nextBoundary(day, today, minutesOf(now)), now)
+        val view = WidgetView(now)
+        placed.forEach { (widget, id) -> redraw(app, widget, id) }
+        LiveLesson.update(app, view.lesson, liveOn, now)
+        val lesson = nextBoundary(view.overview?.day, view.today, view.minutes)
+        val bus = if (placed.any { it.first is BusWidget }) nextBusUpdate(view.busWindow, view.minutes) else null
+        schedule(app, minOf(lesson, bus ?: lesson), now)
         ensurePeriodic(app)
     }
 
-    /** Writes a new stamp into every widget's state, so that a running Glance session reads the data again. */
-    private suspend fun updateWidgets(context: Context) {
-        val manager = GlanceAppWidgetManager(context)
-        val stamp = System.currentTimeMillis()
-        listOf(SchuleWidget(), WideWidget()).forEach { widget ->
-            manager.getGlanceIds(widget.javaClass).forEach { id ->
-                updateAppWidgetState(context, id) { it[SchuleWidget.STAMP] = stamp }
-                widget.update(context, id)
-            }
-        }
+    /** Draws all widgets again from the cache, without a load. */
+    suspend fun redrawAll(context: Context) {
+        val app = context.applicationContext
+        val manager = GlanceAppWidgetManager(app)
+        WIDGETS.forEach { widget -> manager.getGlanceIds(widget.javaClass).forEach { redraw(app, widget, it) } }
     }
 
-    /** GET /overview fills the cache. Errors keep the old data. */
-    private suspend fun load() {
-        try {
-            withTimeout(FETCH_TIMEOUT_MS) { AppContainer.api.get<OverviewDto>(PATH) }
-        } catch (_: TimeoutCancellationException) {
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
+    /** Writes a new stamp into the widget's state, so that a running Glance session reads the data again. */
+    private suspend fun redraw(context: Context, widget: SchoolWidget, id: GlanceId) {
+        updateAppWidgetState(context, id) { it[WidgetState.STAMP] = System.currentTimeMillis() }
+        widget.update(context, id)
     }
 
     /**

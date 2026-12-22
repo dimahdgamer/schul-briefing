@@ -1,10 +1,10 @@
 # Widgets (iOS und Android)
 
-Diese Datei beschreibt alle Widgets der App, plattformneutral. Die iOS-App baut alle davon,
-die Android-App hat bisher nur **W1** und **W2** (`android/.../widget/`). Wer ein Widget auf einer
+Diese Datei beschreibt alle Widgets der App, plattformneutral. Beide Apps bauen alle davon
+(Unterschiede auf Android: siehe unten). Wer ein Widget auf einer
 Plattform nachbaut, hält sich an diese Datei, damit beide gleich aussehen und dasselbe sagen.
 
-Stand: 2026-12-21. Ausgewählt vom Besitzer: W1–W2 (vorhanden) plus W3–W13 (neu), dazu Live Activity
+Stand: 2026-12-22. Ausgewählt vom Besitzer: W1–W2 (vorhanden) plus W3–W13 (neu), dazu Live Activity
 und Kontrollzentrum (nur iOS).
 
 ## Gemeinsame Regeln
@@ -204,8 +204,22 @@ Die Wörter „Jetzt“, „Danach“, „Gleich“, „Pause“, „Freistunde�
 - Ein Knopf „Laufende Stunde“ (`ControlWidget`, iOS 18+): startet die Live Activity, ist sie aktiv, beendet er sie.
 - Ein Knopf „Heute“: öffnet die App auf Heute.
 
-## Für Android später
+## Android
 
-Neu zu bauen sind W3–W13 ohne die Sperrbildschirm-Größen. Android kennt keine Sperrbildschirm-Widgets
-für Apps; W5, W10 und W11 gibt es dort nur als klein. Interaktive Knöpfe (W4) gehen mit
-`actionRunCallback`. Glance-Falle: Eine Row/Column zeigt höchstens 10 Kinder, das 11. fällt still weg. Daher Listen in W3, W4, W8 und W9 als `LazyColumn` bauen.
+W1–W13 sind gebaut, ohne die Sperrbildschirm-Größen: Android kennt keine Sperrbildschirm-Widgets für Apps.
+W5, W10 und W11 gibt es dort nur als klein. Der Live-Knopf entfällt, weil die Benachrichtigung „Laufende
+Stunde“ auf Android von selbst startet, wenn sie in den Einstellungen an ist.
+
+| Datei in `android/.../widget/` | Inhalt |
+|---|---|
+| `WidgetLogic.kt` | Reine Logik von W3–W13, mit JVM-Tests |
+| `WidgetSource.kt` | `WidgetView` liest den Cache, `WidgetSource` lädt alte Antworten nach |
+| `WidgetUi.kt` | Basisklassen, Farben, Rahmen, Links |
+| `PlanWidgets.kt`, `TaskWidgets.kt`, `GlanceWidgets.kt` | Die Widgets |
+| `WidgetConfigActivity.kt` | „Einstellungen“ von W3 und W4 (Widget lange drücken) |
+| `WidgetRefresh.kt` | Wecker, Nachladen, Zeichnen. Ein neues Widget muss in die Liste `WIDGETS`. |
+
+- **Glance-Falle:** Eine Row/Column zeigt höchstens 10 Kinder, das 11. fällt still weg. Darum sind die Listen
+  in W3, W4, W7, W8 und W9 eine `LazyColumn`. Jede Zeile braucht dort ihr eigenes Antippen.
+- **W3** lässt sich scrollen. Darum gibt es dort kein „+2 weitere“.
+- **W13:** In der Kachel steht „Aufgaben“ statt „Hausaufgaben“, das passt bei 4 Kacheln nicht in die Breite.

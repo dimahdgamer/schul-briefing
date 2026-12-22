@@ -10,8 +10,9 @@ import de.gayjetlag.schule.util.isoWeek
 
 // Pure text and list logic of woche.js. No Compose here, so JVM tests can check it.
 
-/** Lessons that differ from the plan (not regular, not leave), summed over the week. */
-fun weekChanges(days: List<WeekDayDto>): Int = days.sumOf { d -> d.lessons.count { it.state != "regular" && it.state != "leave" } }
+/** Lessons that differ from the plan (not regular, not leave, not cancelled by the user), summed over the week. */
+fun weekChanges(days: List<WeekDayDto>): Int =
+    days.sumOf { d -> d.lessons.count { it.state != "regular" && it.state != "leave" && !it.own_cancelled } }
 
 /** "07.12." from "2026-12-07". */
 fun ddmm(iso: String): String = if (iso.length >= 10) "${iso.substring(8, 10)}.${iso.substring(5, 7)}." else iso

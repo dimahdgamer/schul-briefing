@@ -73,6 +73,7 @@ fun LessonRow(
     progress: Float? = null,
     tag: (@Composable () -> Unit)? = { StateTag(state) },
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
     val c = SchulTheme.colors
     val t = SchulTheme.type
@@ -106,7 +107,7 @@ fun LessonRow(
                     drawRect(c.amber, Offset(0f, size.height - h), Size(size.width * progress.coerceIn(0f, 1f), h))
                 }
             }
-            .then(if (onClick != null) Modifier.tap(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tap(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
             .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {

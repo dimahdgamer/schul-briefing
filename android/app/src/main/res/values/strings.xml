@@ -8,4 +8,26 @@
     <string name="widget_description">Laufende und nächste Stunde mit Raum</string>
     <string name="widget_wide_name">Stundenplan breit</string>
     <string name="widget_wide_description">Jetzt, danach und Schulschluss in einer Zeile</string>
+    <string name="widget_tagesplan_name">Tagesplan</string>
+    <string name="widget_tagesplan_description">Alle Stunden des Tages mit Raum und Änderungen</string>
+    <string name="widget_hausaufgaben_name">Hausaufgaben</string>
+    <string name="widget_hausaufgaben_description">Offene Hausaufgaben ansehen und abhaken</string>
+    <string name="widget_klausur_name">Nächste Klausur</string>
+    <string name="widget_klausur_description">Fach, Datum und die Tage bis dahin</string>
+    <string name="widget_bus_name">Bus</string>
+    <string name="widget_bus_description">Ob dein Bus zur Schule pünktlich ist</string>
+    <string name="widget_aenderungen_name">Änderungen</string>
+    <string name="widget_aenderungen_description">Entfall, Vertretung und Raumwechsel heute und am nächsten Schultag</string>
+    <string name="widget_moodle_name">Moodle-Fristen</string>
+    <string name="widget_moodle_description">Die nächsten Abgaben aus Moodle</string>
+    <string name="widget_woche_name">Woche</string>
+    <string name="widget_woche_description">Der Stundenplan von Montag bis Freitag</string>
+    <string name="widget_beginn_name">Beginn &amp; Schluss</string>
+    <string name="widget_beginn_description">Beginn und Schluss am nächsten Schultag</string>
+    <string name="widget_ferien_name">Ferien-Countdown</string>
+    <string name="widget_ferien_description">Schultage bis zu den nächsten Ferien</string>
+    <string name="widget_post_name">Post</string>
+    <string name="widget_post_description">Ungelesene Nachrichten und Elternbriefe</string>
+    <string name="widget_schulblick_name">Schulblick</string>
+    <string name="widget_schulblick_description">Nächste Stunde, Aufgaben, Klausur und Post</string>
 </resources>

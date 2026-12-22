@@ -1,13 +1,18 @@
 package de.gayjetlag.schule.ui.screens.heute
 
+import android.content.Context
+import android.net.Uri
 import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.nav.AppNavigator
 import de.gayjetlag.schule.net.body
 import de.gayjetlag.schule.net.dto.CourseDto
+import de.gayjetlag.schule.net.dto.LessonDto
 import de.gayjetlag.schule.ui.components.FieldType
 import de.gayjetlag.schule.ui.components.SheetField
 import de.gayjetlag.schule.ui.components.openSheet
 import de.gayjetlag.schule.ui.components.toast
+import de.gayjetlag.schule.util.shortDate
+import de.gayjetlag.schule.widget.WidgetRefresh
 
 // Port of frontend/js/forms.js editCourse(): the sheet for an own lesson.
 // Heute, Woche and the settings screen use it.
@@ -74,6 +79,32 @@ fun editCourse(existing: CourseDto?, nav: AppNavigator) {
                 toast("Unterricht gelöscht")
                 nav.rerender()
             }
+        },
+    )
+}
+
+/** Action text for an own lesson, also for TalkBack: "Fällt aus" or, when it is cancelled, "Findet doch statt". */
+fun cancelLabel(lesson: LessonDto): String = if (lesson.own_cancelled) "Findet doch statt" else "Fällt aus"
+
+/**
+ * heute.js toggleCourse(): cancels an own lesson on this one day, or makes it take place again.
+ * All other days of the course stay as they are.
+ */
+fun toggleCourse(lesson: LessonDto, context: Context, nav: AppNavigator) {
+    openSheet(
+        title = "${lesson.subject} am ${shortDate(lesson.date)}",
+        fields = emptyList(),
+        submitLabel = cancelLabel(lesson),
+        onSubmit = {
+            AppContainer.api.send(
+                "POST",
+                "/own/courses/${Uri.encode(lesson.course_id)}/cancel",
+                body("date" to lesson.date, "cancelled" to !lesson.own_cancelled),
+            )
+            toast("${lesson.subject} ${if (lesson.own_cancelled) "findet statt" else "fällt aus"}")
+            nav.rerender()
+            // The stored days and weeks of the widgets are old now.
+            WidgetRefresh.poke(context, fetch = true)
         },
     )
 }

@@ -18,9 +18,11 @@ data class OverviewDto(
     val day: DayDto = DayDto(),
     val prev_school_day: String = "",
     val following_school_day: String = "",
+    val next_school_day: String = "",
     val next_exam: ExamDto? = null,
     val holidays: List<HolidayDto> = emptyList(),
     val status: OverviewStatusDto = OverviewStatusDto(),
+    val open_homework: Int = 0,
     val has_courses: Boolean = false,
     val unexcused_absences: Int = 0,
     val unread_letters: Int = 0,
@@ -61,7 +63,7 @@ data class DayDto(
     val all_cancelled: Boolean = false,
     val has_eva: Boolean = false,
     val full_leave: Boolean = false,
-    val changes: List<JsonElement> = emptyList(),
+    val changes: List<LessonDto> = emptyList(),
     val eva: List<EvaEntryDto> = emptyList(),
     val leaves: List<LeaveDto> = emptyList(),
     val homework_due: List<HomeworkDto> = emptyList(),
@@ -79,7 +81,10 @@ data class BreakDto(
     val kind: String = "",
 )
 
-/** One lesson of a day (also used by the week view). hour is a string: "1", "1–2" or "". */
+/**
+ * One lesson of a day (also used by the week view). hour is a string: "1", "1–2" or "".
+ * course_id is only set for an own course. own_cancelled = the user cancelled it on this day.
+ */
 @Serializable
 data class LessonDto(
     val id: String = "",
@@ -97,6 +102,8 @@ data class LessonDto(
     val comment: String = "",
     val exam_type: String = "",
     val lesson_count: Int = 1,
+    val course_id: String = "",
+    val own_cancelled: Boolean = false,
 )
 
 /** One EVA hour with the tasks of its last lesson. */
@@ -159,13 +166,17 @@ data class HolidayDto(
     val kind: String = "",
 )
 
-/** GET /bus. state: ontime, late, cancelled, missed, unknown, error, unset, none. */
+/**
+ * GET /bus. state: ontime, late, cancelled, missed, unknown, error, unset, none.
+ * wanted = planned departure ("07:31"), only on a day with a bus.
+ */
 @Serializable
 data class BusDto(
     val enabled: Boolean = false,
     val state: String? = null,
     val text: String = "",
     val stop: String = "",
+    val wanted: String? = null,
 )
 
 /** POST /sync. */
