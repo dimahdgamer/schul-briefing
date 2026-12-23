@@ -20,6 +20,7 @@ import de.gayjetlag.schule.util.minutesOf
 import de.gayjetlag.schule.util.mondayOf
 import de.gayjetlag.schule.util.parseDate
 import de.gayjetlag.schule.util.parseTimestamp
+import de.gayjetlag.schule.util.plural
 import de.gayjetlag.schule.util.relativeDay
 import de.gayjetlag.schule.util.shortDate
 
@@ -281,6 +282,43 @@ fun nextBusUpdate(window: IntRange?, minutes: Int): Int? = when {
     window == null || minutes >= window.last -> null
     minutes < window.first -> window.first
     else -> minutes + 15
+}
+
+// ── Lock screen (Samsung) ────────────────────────────────────────────
+
+/** Three lines of a widget with 2 x 1 cells. */
+data class LockLines(val top: String, val title: String, val bottom: String)
+
+/** A number and a word of a widget with 1 cell. */
+data class LockCircle(val value: String, val caption: String)
+
+fun lockLesson(view: NowNext): LockLines = LockLines(compactEyebrow(view.eyebrow), view.title, view.detail)
+
+/** "Heute", "07:55–13:10", then the note or the number of changes. Without lessons the note is the title. */
+fun lockHours(day: DayDto, today: String): LockLines {
+    val span = timeSpan(day)
+    val notes = hourNotes(day)
+    val changes = if (day.changes.isEmpty()) "" else plural(day.changes.size, "Änderung", "Änderungen")
+    return if (span.isEmpty()) LockLines(dayName(day.date, today), notes, "")
+    else LockLines(dayName(day.date, today), span, notes.ifEmpty { changes })
+}
+
+/** "5" and "Tage" until the exam. Today: "heute" and "Klausur". */
+fun lockExam(exam: ExamDto?, today: String): LockCircle {
+    if (exam == null) return LockCircle("–", "Klausur")
+    val days = daysBetween(today, exam.date)
+    return when {
+        days <= 0 -> LockCircle("heute", "Klausur")
+        days == 1 -> LockCircle("1", "Tag")
+        else -> LockCircle(days.toString(), "Tage")
+    }
+}
+
+/** "4" and "Schultage" before the holidays, "9" and "Tage frei" in them. */
+fun lockHolidays(holiday: HolidayCount?): LockCircle = when {
+    holiday == null -> LockCircle("–", "Ferien")
+    holiday.ongoing -> LockCircle(holiday.count.toString(), if (holiday.count == 1) "Tag frei" else "Tage frei")
+    else -> LockCircle(holiday.count.toString(), if (holiday.count == 1) "Schultag" else "Schultage")
 }
 
 // ── Homework done ────────────────────────────────────────────────────

@@ -4,8 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Laufende Stunde" as a Live Update (Android 16 and later): status bar, lock screen, Now Bar -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- No USE_EXACT_ALARM: Play Protect warns about it in an app that is not from the Play Store.
-         The widget uses an alarm window of 1 minute (WidgetRefresh.schedule). -->
+         The widget uses an alarm window (WidgetRefresh.schedule). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- In-app updates: the app downloads the new APK from the server and opens the Android installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -197,6 +199,97 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_schulblick" />
+        </receiver>
+
+        <!-- Widgets for the lock screen of Samsung phones -->
+        <receiver
+            android:name=".widget.StundeLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_stunde_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_stunde" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_stunde" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BeginnLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_beginn_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_beginn" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_beginn" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.KlausurLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_klausur_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_klausur" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_klausur" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BusLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_bus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_bus" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_bus" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.KlausurTageLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_klausurtage_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_klausurtage" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_klausurtage" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FerienLockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/lock_ferien_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lock_ferien" />
+            <meta-data
+                android:name="samsung.appwidget.monotone.info"
+                android:resource="@xml/lock_info_ferien" />
         </receiver>
 
         <!-- "Settings" of the widgets Tagesplan and Hausaufgaben. The launcher opens it. -->

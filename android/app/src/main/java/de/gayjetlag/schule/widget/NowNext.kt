@@ -83,6 +83,16 @@ fun shortSubject(subject: String): String {
 fun compactEyebrow(eyebrow: String): String =
     eyebrow.replace(" · bis ", " bis ").replace(" · Beginn ", " ab ").replace("Freistunde", "Frei").replace(" · ", " ")
 
+/**
+ * The text of the "Laufende Stunde" notification below the subject: "bis 09:25 · A112",
+ * "Pause bis 09:45 · A115", "ab 07:55 · A112". The time comes first, because the Now Bar of Samsung
+ * has space for about 25 letters and does not show the countdown.
+ */
+fun liveText(view: NowNext): String {
+    val time = view.eyebrow.removePrefix("Jetzt · ").replace("Gleich · ", "ab ").replace("Freistunde", "Frei").replace(" · ", " ")
+    return listOf(time, view.detail).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
 /** The lessons that need you at school, in time order: no free hours, no school events, with valid times. */
 fun realLessons(day: DayDto): List<LessonDto> =
     day.lessons

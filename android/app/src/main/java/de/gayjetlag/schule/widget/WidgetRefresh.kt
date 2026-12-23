@@ -50,6 +50,7 @@ object WidgetRefresh {
         SchuleWidget(), WideWidget(), TagesplanWidget(), HausaufgabenWidget(), KlausurWidget(), BusWidget(),
         AenderungenWidget(), MoodleWidget(), WocheWidget(), BeginnSchlussWidget(), FerienWidget(), PostWidget(),
         SchulblickWidget(),
+        StundeLockWidget(), BeginnLockWidget(), KlausurLockWidget(), KlausurTageLockWidget(), FerienLockWidget(), BusLockWidget(),
     )
 
     private const val FETCH_TIMEOUT_MS = 8_000L
@@ -85,11 +86,15 @@ object WidgetRefresh {
         val manager = GlanceAppWidgetManager(app)
         val placed = WIDGETS.flatMap { widget -> manager.getGlanceIds(widget.javaClass).map { widget to it } }
         val liveOn = AppContainer.prefs.bool(Prefs.LIVE_LESSON).first()
+        val nowBar = AppContainer.prefs.bool(Prefs.NOW_BAR, true).first()
         if (placed.isEmpty() && !liveOn) {
             stop(app)
             LiveLesson.cancel(app)
             return@withLock
         }
+
+        // First from the cache: a load can take some seconds, and the notification of the last lesson is already gone.
+        if (liveOn) LocalDateTime.now().let { LiveLesson.update(app, WidgetView(it).lesson, true, it, nowBar) }
 
         // Without data there is no session either (the cache is cleared on logout): do not ask the server.
         if (WidgetView().overview != null) {
@@ -107,9 +112,9 @@ object WidgetRefresh {
         val now = LocalDateTime.now()
         val view = WidgetView(now)
         placed.forEach { (widget, id) -> redraw(app, widget, id) }
-        LiveLesson.update(app, view.lesson, liveOn, now)
+        LiveLesson.update(app, view.lesson, liveOn, now, nowBar)
         val lesson = nextBoundary(view.overview?.day, view.today, view.minutes)
-        val bus = if (placed.any { it.first is BusWidget }) nextBusUpdate(view.busWindow, view.minutes) else null
+        val bus = if (placed.any { it.first is BusWidget || it.first is BusLockWidget }) nextBusUpdate(view.busWindow, view.minutes) else null
         schedule(app, minOf(lesson, bus ?: lesson), now)
         ensurePeriodic(app)
     }
@@ -129,7 +134,8 @@ object WidgetRefresh {
 
     /**
      * An alarm one second after the boundary minute, so that the new minute counts.
-     * Without the exact-alarm permission (Android 12 and later) the alarm comes in a window of 1 minute.
+     * Without the exact-alarm permission (Android 12 and later) the alarm comes in a window. The system makes it 10 minutes
+     * long or longer. The live notification does not wait for it (see boundaryIntent).
      * In Doze it can come later, but at the latest when the screen comes on.
      */
     private fun schedule(context: Context, boundary: Int, now: LocalDateTime) {
@@ -163,6 +169,14 @@ object WidgetRefresh {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** For the live notification: an update when it goes away at the time at (epoch milliseconds). */
+    internal fun boundaryIntent(context: Context, at: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        1,
+        Intent(context, LessonAlarmReceiver::class.java).putExtra(LessonAlarmReceiver.NOT_BEFORE, at),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     /** Runs a receiver's work in the background, inside the time the system gives a receiver. */
     internal fun inReceiver(receiver: BroadcastReceiver, block: suspend () -> Unit) {
         val pending = receiver.goAsync()
@@ -187,10 +201,16 @@ class WidgetWorker(context: Context, private val params: WorkerParameters) : Cor
     }
 }
 
-/** The alarm at a lesson start or end. */
+/** The alarm at a lesson start or end, or the end of the live notification. */
 class LessonAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // The user swiped the live notification away: do not show it again before the next lesson.
+        if (System.currentTimeMillis() < intent.getLongExtra(NOT_BEFORE, 0L)) return
         WidgetRefresh.inReceiver(this) { WidgetRefresh.run(context, fetch = false) }
+    }
+
+    companion object {
+        const val NOT_BEFORE = "notBefore"
     }
 }
 

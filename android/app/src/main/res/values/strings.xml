@@ -30,4 +30,16 @@
     <string name="widget_post_description">Ungelesene Nachrichten und Elternbriefe</string>
     <string name="widget_schulblick_name">Schulblick</string>
     <string name="widget_schulblick_description">Nächste Stunde, Aufgaben, Klausur und Post</string>
+    <string name="lock_stunde_name">Stundenplan</string>
+    <string name="lock_stunde_description">Laufende oder nächste Stunde mit Raum</string>
+    <string name="lock_beginn_name">Beginn &amp; Schluss</string>
+    <string name="lock_beginn_description">Beginn und Schluss am nächsten Schultag</string>
+    <string name="lock_klausur_name">Nächste Klausur</string>
+    <string name="lock_klausur_description">Fach und Datum der nächsten Klausur</string>
+    <string name="lock_bus_name">Bus</string>
+    <string name="lock_bus_description">Ob dein Bus zur Schule pünktlich ist</string>
+    <string name="lock_klausurtage_name">Klausur in Tagen</string>
+    <string name="lock_klausurtage_description">Tage bis zur nächsten Klausur</string>
+    <string name="lock_ferien_name">Ferien</string>
+    <string name="lock_ferien_description">Schultage bis zu den nächsten Ferien</string>
 </resources>

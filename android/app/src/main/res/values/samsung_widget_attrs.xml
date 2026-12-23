@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attributes that One UI reads from the files res/xml/lock_info_*.xml (meta-data "samsung.appwidget.monotone.info").
+     They are flags, because One UI expects the values as hexadecimal text. -->
+<resources>
+    <attr name="targetHost">
+        <flag name="lock" value="0x2" />
+        <flag name="aod" value="0x4" />
+    </attr>
+    <attr name="widgetSize">
+        <flag name="tiny" value="0x1" />
+        <flag name="small" value="0x2" />
+    </attr>
+    <attr name="initialLayoutTiny" format="reference" />
+    <attr name="initialLayoutSmall" format="reference" />
+    <attr name="previewLayoutTiny" format="reference" />
+    <attr name="previewLayoutSmall" format="reference" />
+</resources>

@@ -48,5 +48,9 @@ class Prefs(context: Context) {
         const val ONLY_UNEXCUSED = "onlyUnexcused"
         /** Benachrichtigungen: "Laufende Stunde" (only on this device). */
         const val LIVE_LESSON = "liveLesson"
+        /** Now Bar of Samsung phones: on by default (only on this device). Off = a usual notification. */
+        const val NOW_BAR = "nowBar"
+        /** The app showed the question about the Now Bar (NowBarGuide). */
+        const val NOW_BAR_SEEN = "nowBarSeen"
     }
 }

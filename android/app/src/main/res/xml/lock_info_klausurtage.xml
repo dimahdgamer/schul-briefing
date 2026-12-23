@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One UI data of the lock screen widget KlausurTageLockWidget. Attributes: values/samsung_widget_attrs.xml -->
+<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:initialLayoutTiny="@layout/glance_default_loading_layout"
+    app:previewLayoutTiny="@layout/lock_preview_klausurtage"
+    app:targetHost="lock|aod"
+    app:widgetSize="tiny" />

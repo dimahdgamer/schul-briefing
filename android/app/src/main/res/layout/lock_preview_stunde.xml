@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picture of the lock screen widget StundeLockWidget in the widget list of One UI. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="125dp"
+    android:layout_height="52dp"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingHorizontal="10dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:text="Jetzt bis 09:25"
+        android:textColor="@android:color/white"
+        android:textSize="10dp"
+        tools:ignore="HardcodedText,SpUsage" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:text="Mathematik"
+        android:textColor="@android:color/white"
+        android:textSize="14dp"
+        android:textStyle="bold"
+        tools:ignore="HardcodedText,SpUsage" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:text="A112"
+        android:textColor="@android:color/white"
+        android:textSize="10dp"
+        tools:ignore="HardcodedText,SpUsage" />
+</LinearLayout>

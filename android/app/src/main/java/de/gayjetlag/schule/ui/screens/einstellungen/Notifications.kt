@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import de.gayjetlag.schule.AppContainer
 import de.gayjetlag.schule.data.Prefs
 import de.gayjetlag.schule.ui.components.Switch
+import de.gayjetlag.schule.update.NowBarGuide
 import de.gayjetlag.schule.widget.LiveLesson
 import de.gayjetlag.schule.widget.WidgetRefresh
 import de.gayjetlag.schule.net.dto.Delivered
@@ -67,10 +68,14 @@ fun NotificationsGroup(store: SettingsStore, push: AndroidPushControl, devices: 
 
 /** The "Laufende Stunde" switch. It is stored on this device only, not on the server. */
 @Composable
-private fun LiveLessonCard() {
+internal fun LiveLessonCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val on by AppContainer.prefs.bool(Prefs.LIVE_LESSON).collectAsState(false)
+    val nowBar by AppContainer.prefs.bool(Prefs.NOW_BAR, true).collectAsState(true)
+    // The user can change the Samsung switch in the Settings app: read it again.
+    var ready by remember { mutableStateOf(NowBarGuide.ready(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { ready = NowBarGuide.ready(context) }
     fun set(value: Boolean) {
         scope.launch {
             AppContainer.prefs.setBool(Prefs.LIVE_LESSON, value)
@@ -92,6 +97,12 @@ private fun LiveLessonCard() {
                         else -> toast(AndroidPushControl.NOT_ALLOWED, ToastKind.Error, 5000)
                     }
                 }, contentDescription = "Laufende Stunde")
+            }
+            if (NowBarGuide.supported) {
+                SettingRow("Now Bar", "Die laufende Stunde unten auf dem Sperrbildschirm und oben in der Statusleiste") {
+                    if (on && ready) Switch(nowBar, { NowBarGuide.set(context, it) }, contentDescription = "Now Bar")
+                    else Button("Einrichten", { NowBarGuide.open() }, small = true)
+                }
             }
         }
     }

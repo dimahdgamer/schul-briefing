@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import de.gayjetlag.schule.update.NowBarGuide
+import de.gayjetlag.schule.update.NowBarGuideHost
 import de.gayjetlag.schule.update.Updater
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +81,7 @@ fun AppRoot() {
         val bottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() } + Spacing.navHeight + 16.dp
         ToastHost(bottom)
         SheetHost()
+        NowBarGuideHost()
         ConfirmHost()
     }
 }
@@ -126,6 +129,10 @@ private fun Shell(nav: AppNavigator, startRoute: String) {
     // Also right after the login (ON_RESUME came while the login screen was open)
     LaunchedEffect(onLogin, current != null) {
         if (current != null && !onLogin) AppContainer.scope.launch { Updater.checkAndOffer(updateContext) }
+    }
+    // One time after an update on Samsung phones: how to get the lesson into the Now Bar
+    LaunchedEffect(onLogin, current != null) {
+        if (current != null && !onLogin) NowBarGuide.offerAfterUpdate(updateContext)
     }
     // Back in the foreground after more than 60 s: load the view and the badge again
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

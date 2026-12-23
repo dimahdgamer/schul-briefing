@@ -64,8 +64,8 @@ Die Wörter „Jetzt“, „Danach“, „Gleich“, „Pause“, „Freistunde�
 | mittel | `systemMedium` | 4×1 oder 4×2 |
 | groß | `systemLarge` | 4×4 |
 | extra groß | `systemExtraLarge` (nur iPad) | – |
-| Sperr-Kreis | `accessoryCircular` | – (Android: entfällt) |
-| Sperr-Rechteck | `accessoryRectangular` | – |
+| Sperr-Kreis | `accessoryCircular` | nur Samsung: 1×1 |
+| Sperr-Rechteck | `accessoryRectangular` | nur Samsung: 2×1 |
 | Sperr-Zeile | `accessoryInline` | – |
 
 ## Die Widgets
@@ -206,9 +206,27 @@ Die Wörter „Jetzt“, „Danach“, „Gleich“, „Pause“, „Freistunde�
 
 ## Android
 
-W1–W13 sind gebaut, ohne die Sperrbildschirm-Größen: Android kennt keine Sperrbildschirm-Widgets für Apps.
-W5, W10 und W11 gibt es dort nur als klein. Der Live-Knopf entfällt, weil die Benachrichtigung „Laufende
+W1–W13 sind für den Startbildschirm gebaut. Der Live-Knopf entfällt, weil die Benachrichtigung „Laufende
 Stunde“ auf Android von selbst startet, wenn sie in den Einstellungen an ist.
+
+### Sperrbildschirm (nur Samsung)
+- Auf Samsung-Handys gibt es sechs Widgets für Sperrbildschirm und Always On Display (`LockWidgets.kt`):
+  2×1 Stundenplan (W1), Beginn & Schluss (W10), Nächste Klausur (W5), Bus (W6); 1×1 Klausur in Tagen (W5),
+  Ferien (W11, ohne Bogen). Hinzufügen: Sperrbildschirm lange drücken, Feld unter der Uhr antippen.
+- Text weiß auf durchsichtig, One UI färbt ihn passend zum Hintergrundbild. Feste Schriftgrößen, weil der Platz fest ist.
+- Das Format ist nicht offiziell dokumentiert, sondern aus One UI 9 abgelesen: `widgetCategory` `0x2000` und die
+  Metadaten `samsung.appwidget.monotone.info` (`res/xml/lock_info_*.xml`). Ein One-UI-Update kann es ändern.
+- Andere Android-Handys zeigen diese Widgets nicht an.
+
+### „Laufende Stunde“ als Live-Benachrichtigung
+- Ab Android 16 ist sie ein Live Update: Countdown in der Statusleiste, ganzer Text auf dem Sperrbildschirm.
+- **Now Bar (Samsung):** One UI zeigt dort nur Apps von Samsungs Freigabeliste. Für alle anderen muss man
+  Einstellungen → Entwickleroptionen → Weitere Einstellungen (ganz unten) → Apps → „Live-Benachrichtig. für alle
+  Apps“ einschalten, sonst bleibt es eine normale Benachrichtigung. Nach einem Update fragt die App einmal, ob man
+  das will, und zeigt die Schritte (`NowBarGuide.kt`, später unter Einstellungen → Benachrichtigungen). Ist alles eingerichtet,
+  steht dort ein Schalter: aus = normale Benachrichtigung, Samsungs eigener Schalter bleibt an. Die Now Bar zeigt keinen Countdown, darum beginnt der Text mit der Uhrzeit („bis 09:25 · A112“).
+- **Wechsel:** Die Benachrichtigung läuft am Ende des Countdowns ab und löst dabei die nächste aus. Der Wecker
+  allein käme bis zu 10 Minuten zu spät.
 
 | Datei in `android/.../widget/` | Inhalt |
 |---|---|

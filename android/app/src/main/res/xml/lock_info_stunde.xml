@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One UI data of the lock screen widget StundeLockWidget. Attributes: values/samsung_widget_attrs.xml -->
+<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:initialLayoutSmall="@layout/glance_default_loading_layout"
+    app:previewLayoutSmall="@layout/lock_preview_stunde"
+    app:targetHost="lock|aod"
+    app:widgetSize="small" />

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lock screen widget FerienLockWidget (1 x 1), only for Samsung phones. 0x2000 is the lock screen category of One UI:
+     the home screen does not offer this widget. updatePeriodMillis is 0: WidgetRefresh does the updates. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/lock_ferien_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="52dp"
+    android:minHeight="52dp"
+    android:previewLayout="@layout/lock_preview_ferien"
+    android:resizeMode="none"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="0x2000" />

@@ -175,4 +175,36 @@ class WidgetLogicTest {
         assertEquals(3, withHomeworkDone(overview, "a", done = true, wasOpen = null).open_homework)
         assertEquals(4, withHomeworkDone(overview, "a", done = false, wasOpen = false).open_homework)
     }
+
+    // Lock screen
+
+    @Test
+    fun lockHoursShowTheNoteBeforeTheChanges() {
+        val lesson = LessonDto(start = "07:55", end = "08:40", subject = "Mathe", state = "regular")
+        val day = DayDto(date = "2026-12-15", lessons = listOf(lesson), changes = listOf(lesson))
+        assertEquals(LockLines("Heute", "07:55–08:40", "1 Änderung"), lockHours(day, "2026-12-15"))
+        assertEquals("später los", lockHours(day.copy(late_start = true), "2026-12-15").bottom)
+        assertEquals("Kein Unterricht", lockHours(DayDto(date = "2026-12-15"), "2026-12-15").title)
+    }
+
+    @Test
+    fun lockCirclesCountDays() {
+        fun exam(date: String) = lockExam(ExamDto(subject = "Englisch", date = date), "2026-12-15")
+        assertEquals(LockCircle("heute", "Klausur"), exam("2026-12-15"))
+        assertEquals(LockCircle("1", "Tag"), exam("2026-12-16"))
+        assertEquals(LockCircle("5", "Tage"), exam("2026-12-20"))
+        assertEquals(LockCircle("–", "Klausur"), lockExam(null, "2026-12-15"))
+        assertEquals(LockCircle("4", "Schultage"), lockHolidays(HolidayCount("Weihnachtsferien", 4, false)))
+        assertEquals(LockCircle("1", "Tag frei"), lockHolidays(HolidayCount("Weihnachtsferien", 1, true)))
+    }
+
+    @Test
+    fun liveTextStartsWithTheTime() {
+        fun text(eyebrow: String, detail: String = "A112") = liveText(NowNext(eyebrow, "Mathe", detail))
+        assertEquals("bis 09:25 · A112", text("Jetzt · bis 09:25"))
+        assertEquals("Pause bis 09:45 · A112", text("Pause · bis 09:45"))
+        assertEquals("Frei bis 11:35 · A112", text("Freistunde · bis 11:35"))
+        assertEquals("ab 07:55 · A112", text("Gleich · 07:55"))
+        assertEquals("bis 09:25", text("Jetzt · bis 09:25", ""))
+    }
 }
